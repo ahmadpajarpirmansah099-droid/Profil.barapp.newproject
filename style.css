@@ -147,3 +147,43 @@ footer { padding-block: 18px; border-top: 1px solid var(--line); font-size: .8re
 @media(max-width:720px){:root{--mascot-w:47px}}
 @media(prefers-reduced-motion:reduce){.mascot-flyer{display:none!important}}
 
+
+/* Visual accents and subtle motion */
+body { background: #fafbf5; }
+.hero { background: radial-gradient(ellipse at 80% 25%, #e9f4cb 0%, transparent 48%), #f9faf4; }
+.hero-vanta { opacity: .7; }
+h1, h2, h3 { letter-spacing: -.075em; }
+h1 em { background: linear-gradient(transparent 72%, #d5f274 72%); }
+.hero-copy { position: relative; z-index: 2; }
+.label { color: #55653b; }
+.site-header { border-bottom: 1px solid #bfc8ad; }
+nav a:last-child { border: 1px solid #9cac7f; border-radius: 30px; padding: 8px 16px; }
+nav a:last-child:hover { background: var(--lime); text-decoration: none; }
+.portrait-window { outline: 1px solid #a8b59a; outline-offset: 7px; box-shadow: 12px 16px 0 #dcf480; }
+.portrait { padding-right: 12px; }
+.job .media, .diptych { border-radius: 4px; box-shadow: 0 16px 38px #3f4c2814; }
+.job .media { overflow: hidden; }
+.job .media img, .diptych img { transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+.job:hover .media img, .job:hover .diptych img { transform: scale(1.035); }
+.cards figure { border: 1px solid #d0d6c7; }
+.skills dt { display: flex; justify-content: space-between; }
+.skills dt::after { content: "✳"; color: #91ae35; }
+.project { background: #e5f397; border-block: 1px solid #9bad6f; position: relative; overflow: hidden; }
+.project::after { content: ""; position: absolute; width: 260px; height: 260px; border: 1px solid #aabb76; border-radius: 50%; right: -80px; top: -120px; pointer-events: none; }
+.project-grid { position: relative; z-index: 1; }
+.links a { transition: background .25s, transform .25s, border-color .25s; }
+.links a:hover { transform: translateY(-3px); }
+.closing-photo { outline: 1px solid #adb99f; outline-offset: 7px; transform: rotate(2deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .75s ease, transform .75s cubic-bezier(.2,.7,.2,1); }
+  .reveal.is-visible { opacity: 1; transform: none; animation: none; }
+}
+@media (max-width: 760px) {
+  .hero-vanta { opacity: .55; }
+  .portrait-window { box-shadow: 7px 10px 0 #dcf480; outline-offset: 5px; }
+  .portrait { padding-right: 8px; }
+  nav a:last-child { padding: 6px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; }
+}

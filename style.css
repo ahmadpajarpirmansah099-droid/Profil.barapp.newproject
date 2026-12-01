@@ -254,3 +254,10 @@ figcaption { text-transform: uppercase; font-size: .67rem; letter-spacing: .09em
 @media (prefers-reduced-motion: reduce) {
   .hero-vanta { animation: none; }
 }
+
+/* Contact links */
+.contact-icons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+.contact-icons a { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 1px solid var(--ink); border-radius: 50%; color: var(--ink); transition: background .25s ease, transform .25s ease; }
+.contact-icons a:hover { background: var(--lime); transform: translateY(-3px); }
+.contact-icons svg { display: block; width: 22px; height: 22px; }
+@media (prefers-reduced-motion: reduce) { .contact-icons a { transition: none; } }

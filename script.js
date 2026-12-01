@@ -301,6 +301,15 @@
         layer.style.setProperty('--card-drift', (drift * .7).toFixed(2) + 'px');
       });
     }
+    const project = document.getElementById('barapp');
+    if (project && !reduceMotion.matches) {
+      const bounds = project.getBoundingClientRect();
+      if (bounds.bottom > 0 && bounds.top < window.innerHeight) {
+        const progress = clamp((window.innerHeight - bounds.top) / (window.innerHeight + bounds.height), 0, 1);
+        const distance = window.innerWidth <= 720 ? 60 : 100;
+        project.style.setProperty('--project-drift', ((progress - .5) * distance).toFixed(2) + 'px');
+      }
+    }
     const chapterLine = window.innerHeight * .7;
     let nextChapter = 0;
     chapters.forEach((chapter, index) => {

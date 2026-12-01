@@ -359,3 +359,56 @@ h1 em {
 @media (prefers-reduced-motion: reduce) {
   .project::before, .project::after { transform: none; animation: none; }
 }
+
+/* Decorative orbit behind Barapp's content. */
+.project::after { display: none; }
+.project-orbit {
+  position: absolute;
+  top: -45px;
+  right: -70px;
+  width: clamp(210px, 34vw, 380px);
+  aspect-ratio: 1;
+  z-index: 0;
+  pointer-events: none;
+  transform: translate3d(0, var(--project-drift, 0px), 0);
+}
+.project-orbit-ring {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(55, 77, 31, .52);
+  border-radius: 50%;
+}
+.project-orbit-ring::before {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border: 1px solid rgba(55, 77, 31, .28);
+  border-radius: 50%;
+}
+.project-orbit-ring span, .project-orbit-ring i {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: #657c31;
+}
+.project-orbit-ring span { width: 15px; height: 15px; left: 15%; top: 15%; }
+.project-orbit-ring i { width: 9px; height: 9px; right: 0; top: 48%; }
+.project-orbit-spark {
+  position: absolute;
+  left: 16%;
+  bottom: 8%;
+  color: #405c1c;
+  font-size: 28px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .project-orbit-ring { animation: project-orbit-spin 16s linear infinite; }
+  .project-orbit-spark { animation: project-spark-float 3.5s ease-in-out infinite alternate; }
+  @keyframes project-orbit-spin { to { transform: rotate(360deg); } }
+  @keyframes project-spark-float { to { transform: translateY(-14px) rotate(30deg); } }
+}
+@media (max-width: 760px) {
+  .project-orbit { top: -75px; right: -95px; width: 260px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-orbit, .project-orbit-ring, .project-orbit-spark { animation: none; transform: none; }
+}

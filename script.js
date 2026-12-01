@@ -19,6 +19,7 @@
   const portrait = document.querySelector('[data-parallax]');
   const backdrop = document.querySelector('.hero-backdrop');
   const chapters = [...document.querySelectorAll('[data-chapter]')];
+  const photoLayers = [...document.querySelectorAll('.job .media, .job .diptych, .job .cards')];
   const brand = document.querySelector('.brand-mascot');
 
   /* ---------- Mascot: flies between random empty spots and leaves a fading dashed trail ---------- */
@@ -289,6 +290,17 @@
         portrait.style.setProperty('--parallax-y', `${offset}px`);
       }
     }
+    if (!reduceMotion.matches) {
+      photoLayers.forEach(layer => {
+        const bounds = layer.getBoundingClientRect();
+        if (bounds.bottom < 0 || bounds.top > window.innerHeight) return;
+        const progress = clamp((window.innerHeight - bounds.top) / (window.innerHeight + bounds.height), 0, 1);
+        const distance = window.innerWidth <= 720 ? 14 : 24;
+        const drift = (progress - .5) * distance;
+        layer.style.setProperty('--photo-drift', drift.toFixed(2) + 'px');
+        layer.style.setProperty('--card-drift', (drift * .7).toFixed(2) + 'px');
+      });
+    }
     const chapterLine = window.innerHeight * .7;
     let nextChapter = 0;
     chapters.forEach((chapter, index) => {
@@ -319,6 +331,8 @@
     revealItems.forEach(el => el.classList.add('is-visible'));
     if (reduceMotion.matches && portrait) portrait.style.setProperty('--parallax-y', '0px');
     if (reduceMotion.matches && backdrop) backdrop.style.setProperty('--hero-drift', '0px');
+    if (reduceMotion.matches) photoLayers.forEach(layer => { layer.style.removeProperty('--photo-drift'); layer.style.removeProperty('--card-drift'); });
+    updateScroll();
   });
 
   updateScroll(true);

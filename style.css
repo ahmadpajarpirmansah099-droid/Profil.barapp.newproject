@@ -261,3 +261,30 @@ figcaption { text-transform: uppercase; font-size: .67rem; letter-spacing: .09em
 .contact-icons a:hover { background: var(--lime); transform: translateY(-3px); }
 .contact-icons svg { display: block; width: 22px; height: 22px; }
 @media (prefers-reduced-motion: reduce) { .contact-icons a { transition: none; } }
+
+/* Tall editorial headings and scroll-driven photo layers. */
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("assets/fonts/barlow-condensed.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+h1, h2, h3 { font-family: "Barlow Condensed", sans-serif; font-weight: 400; letter-spacing: -.025em; }
+h1 { font-size: clamp(3.5rem, 7vw, 7rem); line-height: .97; }
+h2 { font-size: clamp(3.2rem, 5.5vw, 5.6rem); }
+h3 { font-size: clamp(2.8rem, 4.4vw, 4.3rem); }
+.job .media img, .diptych img { transform: scale(1.13) translateY(var(--photo-drift, 0px)); transition: none; }
+.job:hover .media img, .job:hover .diptych img { transform: scale(1.13) translateY(var(--photo-drift, 0px)); }
+.cards figure:first-child { transform: translateY(var(--card-drift, 0px)) rotate(-7deg); }
+.cards figure + figure { transform: translateY(calc(var(--card-drift, 0px) * -1)) rotate(7deg); }
+@media (max-width: 760px) {
+  h1 { font-size: clamp(3.4rem, 12vw, 5rem); }
+  h2 { font-size: clamp(3.2rem, 11vw, 4.5rem); }
+  h3 { font-size: clamp(2.9rem, 10vw, 4rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .job .media img, .diptych img, .job:hover .media img, .job:hover .diptych img { transform: none; }
+  .cards figure:first-child { transform: rotate(-7deg); }
+  .cards figure + figure { transform: rotate(7deg); }
+}

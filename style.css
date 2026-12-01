@@ -233,3 +233,24 @@ figcaption { text-transform: uppercase; font-size: .67rem; letter-spacing: .09em
   .job:nth-of-type(even).reveal { transform: translateY(35px) rotate(1deg); }
   .job:nth-of-type(even).reveal.is-visible { transform: none; }
 }
+
+/* Slow, soft light behind the opening section. */
+.hero { background: #fafbf6; }
+.hero::before { display: none; }
+.hero-vanta {
+  opacity: 1;
+  background:
+    radial-gradient(ellipse 60% 42% at 22% 25%, rgba(220, 241, 168, .65), transparent 75%),
+    radial-gradient(ellipse 52% 38% at 82% 68%, rgba(210, 235, 157, .50), transparent 75%),
+    #fafbf6;
+  background-size: 145% 145%;
+  background-position: 0% 0%;
+  animation: hero-light-drift 22s ease-in-out infinite alternate;
+}
+@keyframes hero-light-drift {
+  from { background-position: 0% 0%; }
+  to { background-position: 100% 75%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-vanta { animation: none; }
+}

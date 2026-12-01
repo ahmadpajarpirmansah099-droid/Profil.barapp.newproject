@@ -328,9 +328,9 @@
     try {
       netEffect = window.VANTA.NET({
         el: heroNet,
-        color: 0x9cb944,
+        color: 0x71972f,
         backgroundAlpha: 0,
-        points: window.innerWidth <= 720 ? 6 : 9,
+        points: window.innerWidth <= 720 ? 9 : 11,
         maxDistance: 20,
         spacing: window.innerWidth <= 720 ? 21 : 18,
         mouseControls: true,

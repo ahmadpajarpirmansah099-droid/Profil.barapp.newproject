@@ -323,7 +323,31 @@
 
   /* ---------- Hero background: self-contained canvas net ---------- */
   const heroNet = document.querySelector('.hero-vanta');
-  if (heroNet && !reduceMotion.matches && window.innerWidth > 720) {
+  let netEffect = null;
+  if (heroNet && !reduceMotion.matches && window.VANTA && window.VANTA.NET) {
+    try {
+      netEffect = window.VANTA.NET({
+        el: heroNet,
+        color: 0x9cb944,
+        backgroundAlpha: 0,
+        points: window.innerWidth <= 720 ? 6 : 9,
+        maxDistance: 20,
+        spacing: window.innerWidth <= 720 ? 21 : 18,
+        mouseControls: true,
+        touchControls: false,
+        gyroControls: false
+      });
+      reduceMotion.addEventListener?.('change', () => {
+        if (reduceMotion.matches && netEffect) {
+          netEffect.destroy();
+          netEffect = null;
+        }
+      });
+    } catch (error) {
+      heroNet.replaceChildren();
+    }
+  }
+  if (heroNet && !reduceMotion.matches && !netEffect) {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     canvas.style.cssText = 'width:100%;height:100%;display:block;pointer-events:none';
@@ -371,7 +395,7 @@
     }
     drawNet();
     reduceMotion.addEventListener?.('change', () => {if(reduceMotion.matches){cancelAnimationFrame(frame);heroNet.remove();}});
-  } else if (heroNet) heroNet.remove();
+  } else if (heroNet && !netEffect) heroNet.remove();
 
   updateScroll(true);
 })();

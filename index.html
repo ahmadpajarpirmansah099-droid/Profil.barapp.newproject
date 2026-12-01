@@ -3,73 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f9faf6">
-  <meta name="description" content="Ahmad Pajar — Barista, AI enthusiast, Head Bar di Lazy Jennie, dan pengembang Barapp.">
+  <meta name="theme-color" content="#fafaf6">
+  <meta name="description" content="Gua Ahmad Pajar, barista dan AI enthusiast. Ini cerita gua soal kopi, kerja di Lazy Jennie, dan ngulik Barapp.">
   <title>Ahmad Pajar — Barista &amp; AI Enthusiast</title>
   <link rel="stylesheet" href="style.css">
-
+  <script src="script.js" defer></script>
 </head>
-<body>
+<body id="top">
   <a class="skip" href="#main">Lewati ke konten</a>
   <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
-  <header class="site-header" id="top">
-    <a class="brand" href="#top" aria-label="Ahmad Pajar, kembali ke atas"><span class="brand-mascot"><img src="assets/maskot-rest.webp" alt=""></span><span class="brand-caption">PORTFOLIO / 2026</span></a>
-    <nav aria-label="Navigasi utama">
-      <a href="#tentang">Tentang</a><a href="#perjalanan">Perjalanan</a><a href="#barapp">Barapp</a><a class="nav-contact" href="#kontak">Sekarang</a>
-    </nav>
+  <header class="site-header wrap">
+    <a class="brand" href="#top"><span class="brand-mascot"><img src="assets/mascot-rest-body.webp" alt=""></span>Ahmad Pajar</a>
+    <nav aria-label="Menu utama"><a href="#perjalanan">Pengalaman</a><a href="#barapp">Barapp</a><a href="#kontak">Kontak</a></nav>
   </header>
-
   <main id="main">
     <section class="hero" data-chapter="INTRO" aria-labelledby="hero-title">
       <div class="hero-vanta" aria-hidden="true"></div>
-      <div class="hero-backdrop" aria-hidden="true"><span class="outline-word">BUILD</span><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span></div>
-      <div class="hero-content wrap">
+      <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> BARISTA / HEAD BAR / AI ENTHUSIAST</p>
+          <p class="label"><span class="dot"></span>Barista &amp; AI Enthusiast</p>
           <h1 id="hero-title">Dari tetes kopi,<br>ke angka dan<br><em>proses di baliknya.</em></h1>
-          <p class="hero-lead">Gua Ahmad Pajar, Head Bar di Lazy Jennie. Dari satu cangkir, gua belajar melihat stok, biaya, kualitas, dan alur kerja di belakangnya. Rasa penasaran itu juga membawa gua membangun Barapp.</p>
-          <div class="hero-actions"><a class="button button-dark" href="#perjalanan">Kenali perjalanan gua <span aria-hidden="true" class="button-line"></span></a><a class="text-link" href="https://barapp.site" target="_blank" rel="noopener noreferrer">Lihat Barapp</a></div>
+          <p class="lead">Gua Pajar. Sehari-hari gua pegang bar di Lazy Jennie. Di sela shift, gua suka ngulik AI dan bikin Barapp buat urusan yang gua temuin sendiri di restoran.</p>
+          <div class="links"><a href="#perjalanan">Cerita kerja gua <span aria-hidden="true">↓</span></a><a href="https://barapp.site" target="_blank" rel="noopener noreferrer">Buka Barapp <span aria-hidden="true">↗︎</span></a></div>
         </div>
-        <div class="portrait-scene" aria-label="Potret Ahmad Pajar mengenakan jas">
-          <div class="portrait-shadow" aria-hidden="true"></div>
-          <div class="portrait-frame" data-parallax="0.07"><img src="assets/portrait-suit.webp" alt="Ahmad Pajar mengenakan jas hitam, berdiri dengan latar sederhana" fetchpriority="high"></div>
-          <span class="portrait-tag">BARISTA<br><b>&amp; AI ENTHUSIAST</b></span>
-          <span class="portrait-stamp" aria-hidden="true">AP / 01</span>
-        </div>
-      </div>
-      <div class="hero-bottom wrap"><span>BUILT FROM REAL OPERATIONS</span><span class="scroll-cue">SCROLL TO EXPLORE <i></i></span></div>
-    </section>
-
-    <section class="manifesto section-pad" id="tentang" data-chapter="TENTANG" aria-labelledby="about-title">
-      <div class="wrap manifesto-grid">
-        <div class="section-marker reveal"><span class="marker-dot"></span> 01 / TENTANG GUA</div>
-        <div class="manifesto-copy">
-          <h2 class="statement reveal" id="about-title">Gua percaya bar yang baik punya <span class="lime-underline">rasa, ritme,</span> dan sistem yang jelas.</h2>
-          <div class="manifesto-bottom reveal"><p>Sekarang gua bekerja sebagai <strong>Head Bar di Lazy Jennie</strong>. Di balik minuman yang tersaji, gua terbiasa memikirkan stok, persiapan tim, kelayakan produk, dan alur kerja sehari-hari. Rasa penasaran pada AI membawa gua membangun Barapp untuk menghubungkan kebutuhan operasional itu.</p><div class="note-card"><span class="note-star" aria-hidden="true">✳</span><span>BARISTA BY PRACTICE.<br>CURIOUS ABOUT AI.</span></div></div>
-        </div>
+        <figure class="portrait">
+          <div class="portrait-window"><img data-parallax="0.07" src="assets/portrait-suit.webp" alt="Gua pakai jas hitam" fetchpriority="high"></div>
+          <figcaption>Ahmad Pajar <span>Head Bar, Lazy Jennie</span></figcaption>
+        </figure>
       </div>
     </section>
-
-    <section class="skill-band" aria-label="Keahlian operasional"><div class="marquee" aria-hidden="true"><div class="marquee-track">STOCK OPNAME <span>✳</span> HPP <span>✳</span> SETUP BAR <span>✳</span> FLOW OPERASIONAL <span>✳</span> SPREADSHEET <span>✳</span> SANITASI <span>✳</span> STOCK OPNAME <span>✳</span> HPP <span>✳</span> SETUP BAR <span>✳</span> FLOW OPERASIONAL <span>✳</span> SPREADSHEET <span>✳</span> SANITASI <span>✳</span></div></div></section>
-
-    <section class="journey section-pad" id="perjalanan" data-chapter="PENGALAMAN" aria-labelledby="journey-title">
-      <div class="wrap">
-        <div class="section-head reveal"><div><p class="section-marker"><span class="marker-dot"></span> 02 / PENGALAMAN</p><h2 id="journey-title">Dibentuk di lapangan<span class="accent-period">.</span></h2></div><p>Gua menangani minuman soda di Steak Si Mantan, minuman kopitiam di Rumah Sejoli, dan sekarang memimpin bar di Lazy Jennie.</p></div>
-        <div class="journey-list">
-          <article class="journey-row reveal"><div class="journey-media"><img src="assets/steak-team.webp" alt="Tim bar Steak Si Mantan di balik counter" loading="lazy"><span class="media-caption">SODA &amp; BAR</span></div><div class="journey-details"><span class="journey-kicker">BARISTA / MINUMAN SODA</span><h3>Steak Si Mantan</h3><p class="journey-role">Barista · Soda &amp; minuman berkarbonasi</p><p>Menangani minuman berkarbonasi dan menyiapkan alur kerja bar sejak pembukaan restoran.</p><span class="journey-index">01</span></div></article>
-          <article class="journey-row reverse reveal"><div class="journey-media sejoli-gallery"><figure class="sejoli-card sejoli-card-team"><img src="assets/sejoli-team.webp" alt="Tim Rumah Sejoli mengenakan apron di depan restoran" loading="lazy"></figure><figure class="sejoli-card sejoli-card-solo"><img src="assets/sejoli-portrait.webp" alt="Ahmad Pajar mengenakan apron Rumah Sejoli" loading="lazy"></figure></div><div class="journey-details"><span class="journey-kicker">BAR CREW / KOPITIAM</span><h3>Rumah Sejoli</h3><p class="journey-role">Bar Crew · Minuman peranakan Singapura</p><p>Menyiapkan dan menyajikan minuman kopitiam, sambil terlibat dalam persiapan pembukaan dan operasional bar.</p><span class="journey-index">02</span></div></article>
-          <article class="journey-row lazy-jennie reveal"><div class="journey-details"><span class="journey-kicker">SEKARANG / HEAD BAR</span><h3>Lazy Jennie</h3><p class="journey-role">Head Bar · Operasional &amp; pengembangan bar</p><p>Menggabungkan pengalaman di lapangan dengan tanggung jawab mengatur stok, kesiapan bar, kebersihan, kualitas produk, dan alur kerja tim.</p><span class="journey-index">03</span></div><div class="lazy-gallery"><img src="assets/lazy-jennie-portrait.webp" alt="Ahmad Pajar mengenakan apron biru di Lazy Jennie" loading="lazy"><img src="assets/lazy-jennie-bar.webp" alt="Ahmad Pajar menyiapkan minuman di area bar Lazy Jennie" loading="lazy"></div></article>
-        </div>
-      </div>
+    <section class="section wrap" id="tentang" data-chapter="TENTANG">
+      <div class="split reveal"><p class="label">Tentang gua</p><div>
+        <h2>Sebelum gelas pertama<br>sampai ke meja.</h2>
+        <p>Pas bar belum buka, gua biasanya ngecek bahan, nyiapin station, terus lihat apa yang perlu diisi lagi. Dari situ gua mulai penasaran sama angka di balik segelas minuman. Berapa biaya bahannya? Stok yang kecatat sama nggak sama yang ada di rak?</p>
+      </div></div>
     </section>
-
-    <section class="toolkit section-pad" data-chapter="CARA KERJA" aria-labelledby="toolkit-title"><div class="wrap toolkit-layout"><div class="toolkit-intro reveal"><p class="section-marker"><span class="marker-dot"></span> 03 / CARA KERJA</p><h2 id="toolkit-title">Terbiasa pegang detail<span class="accent-period">.</span></h2><p>Pengalaman membuka restoran bikin gua melihat operasional sebagai rangkaian keputusan kecil yang harus nyambung satu sama lain.</p></div><div class="skill-list" aria-label="Area keahlian"><div class="skill-item reveal"><span>01</span><div><h3>Stok &amp; angka</h3><p>Stock opname, manajemen stok, data masuk keluar, dan perhitungan HPP.</p></div><span class="skill-symbol" aria-hidden="true">✳</span></div><div class="skill-item reveal"><span>02</span><div><h3>Operasional bar</h3><p>Setup bar, preparation, alur pelayanan, serta koordinasi kerja harian.</p></div><span class="skill-symbol" aria-hidden="true">✳</span></div><div class="skill-item reveal"><span>03</span><div><h3>Kualitas produk</h3><p>Sanitasi, kebersihan, kelayakan bahan, dan konsistensi penyajian.</p></div><span class="skill-symbol" aria-hidden="true">✳</span></div><div class="skill-item reveal"><span>04</span><div><h3>Dokumentasi &amp; tools</h3><p>Excel, Word, spreadsheet, input data, dan pemetaan flow operasional.</p></div><span class="skill-symbol" aria-hidden="true">✳</span></div></div></div></section>
-
-    <section class="barapp section-pad" id="barapp" data-chapter="BARAPP" aria-labelledby="barapp-title"><div class="wrap"><div class="barapp-heading reveal"><p class="section-marker"><span class="marker-dot"></span> 04 / PROJECT FEATURED</p><div><span class="project-overline">FROM THE BAR TO THE BROWSER</span><h2 id="barapp-title">Kenalin, <i>Barapp.</i></h2><p>Web app yang gua kembangkan dari kebutuhan nyata di restoran: membantu merapikan alur stok, HPP, waiting list, reservasi, dan pekerjaan operasional lainnya.</p><a class="button button-dark" href="https://barapp.site" target="_blank" rel="noopener noreferrer">Kunjungi barapp.site <span class="button-line" aria-hidden="true"></span></a></div></div><div class="project-stage reveal" aria-label="Ilustrasi area fitur Barapp"><div class="project-visual"><div class="visual-top"><span class="visual-logo">barapp<span>.</span></span><span class="visual-dots" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="visual-grid"><div class="visual-large"><span class="visual-label">OPERATIONS, CONNECTED</span><div class="visual-chart" aria-hidden="true"><span style="height:37%"></span><span style="height:63%"></span><span style="height:46%"></span><span style="height:78%"></span><span style="height:68%"></span><span style="height:90%"></span></div><span class="visual-small">Satu tempat untuk mengerti apa yang terjadi di lapangan.</span></div><div class="visual-side"><div><span>01 / OPERATIONS</span><b>Stock &amp; HPP</b><small>Data yang lebih mudah dibaca.</small></div><div><span>02 / GUEST FLOW</span><b>Waiting list</b><small>Antrean yang lebih tertata.</small></div><div><span>03 / PLANNING</span><b>Reservasi</b><small>Rencana layanan yang terlihat.</small></div></div></div></div><div class="project-foot"><span>PERSONAL PROJECT / ONGOING</span><span>BARAPP.SITE</span></div></div></div></section>
-
-    <section class="closing section-pad" id="kontak" data-chapter="SEKARANG" aria-labelledby="contact-title"><div class="wrap closing-layout"><div class="reveal"><p class="section-marker"><span class="marker-dot"></span> 05 / SEKARANG</p><h2 id="contact-title">Masih di<br><em>balik bar.</em></h2><p>Sekarang gua memimpin bar di Lazy Jennie sambil terus belajar soal operasional dan mengembangkan Barapp dari hal-hal yang gua temui di lapangan.</p></div><div class="closing-photo reveal"><img src="assets/coffee-portrait.webp" alt="Ahmad Pajar di area bar sambil menunjukkan minuman" loading="lazy"><span>TERIMA KASIH SUDAH MAMPIR ✳</span></div></div></section>
+    <section class="section wrap" id="perjalanan" data-chapter="PENGALAMAN">
+      <div class="split intro reveal"><p class="label">Pengalaman</p><div><h2>Di balik bar.</h2><p>Tiga tahun berturut-turut gua ikut nyiapin bar buat pembukaan restoran. Minuman yang gua pegang beda-beda di tiap tempat.</p></div></div>
+      <article class="job reveal">
+        <div class="media"><img src="assets/steak-team.webp" alt="Tim Steak Si Mantan di balik bar" loading="lazy"></div>
+        <div><p class="label">Barista · Soda</p><h3>Steak Si Mantan</h3><p>Di sini gua banyak bikin minuman soda. Dari sebelum resto buka, gua udah ikut nyiapin bar supaya pas pesanan masuk, semua yang dibutuhin ada di tempatnya.</p></div>
+      </article>
+      <article class="job reverse reveal">
+        <div class="cards"><figure><img src="assets/sejoli-team.webp" alt="Tim Rumah Sejoli" loading="lazy"></figure><figure><img src="assets/sejoli-portrait.webp" alt="Gua pakai apron Rumah Sejoli" loading="lazy"></figure></div>
+        <div><p class="label">Bar Crew · Kopitiam</p><h3>Rumah Sejoli</h3><p>Di Rumah Sejoli, giliran gua kenalan sama minuman kopitiam khas peranakan Singapura. Gua ikut tim opening, lalu lanjut ngeracik dan nyajiin minumannya tiap shift.</p></div>
+      </article>
+      <article class="job reveal">
+        <div class="diptych"><img src="assets/lazy-jennie-bar.webp" alt="Lagi nyiapin minuman di bar Lazy Jennie" loading="lazy"><img src="assets/lazy-jennie-portrait.webp" alt="Gua dengan apron biru Lazy Jennie" loading="lazy"></div>
+        <div><p class="label"><span class="dot"></span>Sekarang · Head Bar</p><h3>Lazy Jennie</h3><p>Sekarang gua pegang bar di Lazy Jennie. Selain bikin minuman, gua ngurus stok dan persiapan tim. Pas shift rame, gua tetap pengin gelas terakhir keluar serapi gelas pertama.</p></div>
+      </article>
+    </section>
+    <section class="section wrap" data-chapter="CARA KERJA">
+      <div class="split reveal"><div><p class="label">Sehari-hari</p><h2>Yang gua urus.</h2></div><dl class="skills">
+        <dt>Stok &amp; HPP</dt><dd>Gua hitung bahan di rak, cocokin sama catatan, terus cek biaya tiap resep.</dd>
+        <dt>Persiapan bar</dt><dd>Mulai dari nyusun alat sampai nyiapin bahan biar tim enak kerja pas ramai.</dd>
+        <dt>Kualitas minuman</dt><dd>Gua cek kondisi bahan, kebersihan alat, dan rasa minuman sebelum keluar.</dd>
+        <dt>Catatan kerja</dt><dd>Excel dan spreadsheet buat barang masuk-keluar. Word buat nulis alur kerja yang bisa dibaca bareng tim.</dd>
+      </dl></div>
+    </section>
+    <section class="project" id="barapp" data-chapter="BARAPP">
+      <div class="wrap project-grid reveal"><div><p class="label">Proyek pribadi</p><h2>Barapp<span>.</span></h2></div><div><p>Awalnya gua pengin lebih gampang ngecek stok dan ngitung HPP. Dari situ gua mulai bikin Barapp. Sekarang ada tempat buat nyatet bahan dan resep, sampai ngurus waiting list dan reservasi.</p><div class="links"><a href="https://barapp.site" target="_blank" rel="noopener noreferrer">Lihat Barapp <span aria-hidden="true">↗︎</span></a></div></div></div>
+    </section>
+    <section class="section wrap closing" id="kontak" data-chapter="SEKARANG">
+      <div class="closing-grid reveal"><div><p class="label">Kontak</p><h2>Makasih udah<br>mampir.</h2><p>Kalau lu mau ngobrol soal kopi atau Barapp, gua ada di sini.</p><div class="links"><a href="https://www.instagram.com/kvnsyst/" target="_blank" rel="noopener noreferrer">@kvnsyst ↗︎</a><a href="mailto:ahmadpajarpirmansah099@gmail.com">Email gua ↗︎</a></div></div><figure class="closing-photo"><img src="assets/coffee-portrait.webp" alt="Gua dan secangkir kopi di bar" loading="lazy"></figure></div>
+    </section>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><a class="brand-mascot" href="#top" aria-label="Kembali ke atas"><img src="assets/maskot-rest.webp" alt=""></a><span>AHMAD PAJAR · BARISTA &amp; AI ENTHUSIAST</span><div><a href="https://www.instagram.com/kvnsyst/" target="_blank" rel="noopener noreferrer">INSTAGRAM</a><a href="mailto:ahmadpajarpirmansah099@gmail.com">EMAIL</a><a href="https://barapp.site" target="_blank" rel="noopener noreferrer">BARAPP</a></div></div></footer>
-<script src="script.js" defer></script>
+  <footer class="wrap"><span>Ahmad Pajar</span><a href="#top">Balik ke atas ↑</a></footer>
 </body>
 </html>

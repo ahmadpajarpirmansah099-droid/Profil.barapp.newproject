@@ -310,3 +310,52 @@ h1 em {
     to { background-size: 100% 100%; }
   }
 }
+
+/* Photo interaction and the moving light around Barapp. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .job .media img, .job .diptych img {
+    transition: transform .55s cubic-bezier(.2,.7,.2,1), filter .55s ease;
+  }
+  .job .media:hover img, .job .diptych img:hover {
+    transform: scale(1.20) translateY(var(--photo-drift, 0px));
+    filter: saturate(1.12) contrast(1.04);
+  }
+  .cards figure { transition: transform .55s cubic-bezier(.2,.7,.2,1), box-shadow .55s ease; }
+  .cards figure:first-child:hover {
+    transform: translateY(calc(var(--card-drift, 0px) - 9px)) rotate(-3deg);
+    box-shadow: 0 18px 35px #26341e45;
+  }
+  .cards figure + figure:hover {
+    transform: translateY(calc(var(--card-drift, 0px) * -1 - 9px)) rotate(3deg);
+    box-shadow: 0 18px 35px #26341e45;
+  }
+}
+.project { isolation: isolate; }
+.project::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 80% 25%, rgba(255,255,232,.42), transparent 32%),
+              radial-gradient(ellipse at 8% 90%, rgba(163,204,70,.26), transparent 32%);
+  transform: translateY(var(--project-drift, 0px));
+}
+.project::after {
+  width: clamp(240px, 40vw, 520px);
+  height: auto;
+  aspect-ratio: 1;
+  border-color: rgba(76, 103, 42, .35);
+  box-shadow: 0 0 0 28px rgba(250,255,230,.12), 0 0 0 29px rgba(76,103,42,.18);
+  transform: translateY(calc(var(--project-drift, 0px) * -.75));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .project::before { animation: project-light 10s ease-in-out infinite alternate; }
+  @keyframes project-light {
+    from { opacity: .55; }
+    to { opacity: 1; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project::before, .project::after { transform: none; animation: none; }
+}

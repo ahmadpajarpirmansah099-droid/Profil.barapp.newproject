@@ -462,3 +462,6 @@ h1 em {
     100% { opacity: 0; transform: translateY(-18px) scale(1.05); }
   }
 }
+
+.profile-footer { flex-wrap: wrap; gap: 4px 16px; }
+.profile-footer .footer-note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .8rem; }

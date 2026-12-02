@@ -412,3 +412,19 @@ h1 em {
 @media (prefers-reduced-motion: reduce) {
   .project-orbit, .project-orbit-ring, .project-orbit-spark { animation: none; transform: none; }
 }
+
+/* Use the wider desktop layout to show more of the story. */
+.about-aside, .experience-aside { display: none; }
+@media (min-width: 761px) {
+  #tentang .split, #perjalanan .intro { align-items: start; grid-template-columns: minmax(200px, 29%) minmax(0, 1fr); gap: clamp(48px, 7vw, 105px); }
+  #tentang, #perjalanan { padding-block: clamp(68px, 6vw, 96px); }
+  #perjalanan { padding-top: clamp(30px, 3vw, 50px); }
+  .section-aside > .label { margin-bottom: 24px; }
+  .about-aside { display: block; max-width: 245px; margin: 0; }
+  .about-aside img { width: 100%; aspect-ratio: 1.4; object-fit: cover; object-position: center 56%; border-radius: 2px; }
+  .about-aside figcaption { color: #59654d; font-size: .64rem; letter-spacing: .08em; }
+  .experience-aside { display: flex; flex-direction: column; align-items: flex-start; max-width: 245px; border-top: 1px solid #aab797; padding-top: 12px; }
+  .experience-count { font: 400 clamp(3.5rem, 5vw, 5rem)/.95 "Barlow Condensed", sans-serif; color: #26301c; }
+  .experience-count small { font-size: .4em; }
+  .experience-aside > span:last-child { color: #52574f; font-size: .8rem; line-height: 1.5; max-width: 22ch; margin-top: 9px; }
+}

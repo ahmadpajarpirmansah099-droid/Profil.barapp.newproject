@@ -428,3 +428,37 @@ h1 em {
   .experience-count small { font-size: .4em; }
   .experience-aside > span:last-child { color: #52574f; font-size: .8rem; line-height: 1.5; max-width: 22ch; margin-top: 9px; }
 }
+
+/* Animated mascot brewing coffee beside the desktop skills list. */
+.skills-illustration { display: none; }
+@media (min-width: 761px) {
+  .skills-illustration { display: block; width: min(100%, 360px); margin-top: 26px; }
+  .skills-illustration-scene { position: relative; width: 100%; transform-origin: 50% 90%; }
+  .skills-illustration-scene img { display: block; width: 100%; height: auto; }
+  .coffee-steam {
+    position: absolute;
+    width: 5px; height: 17px;
+    left: 53%; top: 57%;
+    border-left: 2px solid #879e4e;
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .steam-two { left: 54.5%; top: 55%; }
+  .steam-three { left: 56%; top: 57%; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .skills-illustration-scene { animation: barista-sway 4s ease-in-out infinite; }
+  .coffee-steam { animation: coffee-steam-rise 2.4s ease-out infinite; }
+  .steam-two { animation-delay: .6s; }
+  .steam-three { animation-delay: 1.2s; }
+  @keyframes barista-sway {
+    0%, 100% { transform: rotate(-1deg) translateY(0); }
+    50% { transform: rotate(1deg) translateY(-5px); }
+  }
+  @keyframes coffee-steam-rise {
+    0% { opacity: 0; transform: translateY(0) scale(.7); }
+    30% { opacity: .7; }
+    100% { opacity: 0; transform: translateY(-18px) scale(1.05); }
+  }
+}

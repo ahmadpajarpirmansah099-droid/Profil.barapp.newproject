@@ -465,3 +465,28 @@ h1 em {
 
 .profile-footer { flex-wrap: wrap; gap: 4px 16px; }
 .profile-footer .footer-note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .8rem; }
+
+@media (max-width: 760px) {
+  [data-chapter="CARA KERJA"] .split > div:first-child { display: flex; flex-direction: column; align-items: flex-start; }
+  .skills-illustration { display: block; order: -1; width: min(68%, 240px); margin: 0 auto 16px; }
+  .skills-illustration-scene { position: relative; width: 100%; transform-origin: 50% 90%; }
+  .skills-illustration-scene img { display: block; width: 100%; height: auto; }
+  .coffee-steam { position: absolute; width: 5px; height: 14px; left: 53%; top: 57%; border-left: 2px solid #879e4e; border-radius: 50%; opacity: 0; pointer-events: none; }
+  .steam-two { left: 54.5%; top: 55%; }
+  .steam-three { left: 56%; top: 57%; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .skills-illustration-scene { animation: mobile-barista-sway 4s ease-in-out infinite; }
+  .coffee-steam { animation: mobile-coffee-steam 2.4s ease-out infinite; }
+  .steam-two { animation-delay: .6s; }
+  .steam-three { animation-delay: 1.2s; }
+  @keyframes mobile-barista-sway {
+    0%, 100% { transform: rotate(-1deg) translateY(0); }
+    50% { transform: rotate(1deg) translateY(-5px); }
+  }
+  @keyframes mobile-coffee-steam {
+    0% { opacity: 0; transform: translateY(0) scale(.7); }
+    30% { opacity: .7; }
+    100% { opacity: 0; transform: translateY(-18px) scale(1.05); }
+  }
+}

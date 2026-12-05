@@ -66,10 +66,11 @@
 
   // How many words are lit for a given scroll progress through the pinned manifesto.
   // progress: 0 when the section reaches the top of the screen, 1 when it is about to leave.
-  // total: number of words. Must return a whole number from 0 to total.
+  // total: number of words. The caller rounds and clamps the result.
   function litWordCount(progress, total) {
-    // TODO(human)
-    return total;
+    // Finish at 80% so the whole sentence stays readable before the section scrolls away.
+    const t = clamp((progress - .05) / .75, 0, 1);
+    return (1 - (1 - t) * (1 - t)) * total; // ease-out: fast start, slower toward the last words
   }
 
   function lightWords() {

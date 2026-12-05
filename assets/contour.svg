@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#8b8f7c" stroke-width="1.2">
+  <defs>
+    <path id="a" vector-effect="non-scaling-stroke" d="M0-210C130-220 250-130 238 10 226 150 96 236-34 214-172 192-258 86-236-44-214-162-118-204 0-210Z"/>
+    <path id="b" vector-effect="non-scaling-stroke" d="M10-180C150-170 220-60 190 60 160 170 40 200-70 170-190 138-230 30-200-70-170-160-90-186 10-180Z"/>
+  </defs>
+  <g transform="translate(330 300)">
+    <use href="#a" transform="scale(1.9)"/>
+    <use href="#a" transform="rotate(6) scale(1.6)"/>
+    <use href="#a" transform="rotate(12) scale(1.32)"/>
+    <use href="#a" transform="rotate(18) scale(1.06)"/>
+    <use href="#a" transform="rotate(24) scale(.82)"/>
+    <use href="#a" transform="rotate(30) scale(.6)"/>
+    <use href="#a" transform="rotate(36) scale(.4)"/>
+  </g>
+  <g transform="translate(1120 720)">
+    <use href="#b" transform="scale(2.2)"/>
+    <use href="#b" transform="rotate(-5) scale(1.85)"/>
+    <use href="#b" transform="rotate(-10) scale(1.5)"/>
+    <use href="#b" transform="rotate(-16) scale(1.18)"/>
+    <use href="#b" transform="rotate(-22) scale(.9)"/>
+    <use href="#b" transform="rotate(-28) scale(.62)"/>
+    <use href="#b" transform="rotate(-35) scale(.36)"/>
+  </g>
+  <path d="M-40 160C200 90 420 210 640 130S1020-10 1480 90"/>
+  <path d="M-40 760C180 690 330 860 560 800S900 620 1060 560 1340 420 1480 470"/>
+  <path d="M-40 900C240 840 470 980 760 930S1180 800 1480 860"/>
+</svg>

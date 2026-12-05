@@ -6,8 +6,8 @@ Portofolio statis Ahmad Pajar. Situs ini memakai HTML, CSS, JavaScript, foto, ma
 
 - `index.html` — konten dan struktur halaman
 - `style.css` — tata letak, tipografi, dan animasi CSS
-- `script.js` — interaksi scroll, maskot, dan latar hero
-- `assets/` — foto, maskot, dan font
+- `script.js` — menu fullscreen, manifesto yang menyala saat di-scroll, parallax foto, dan progress bar
+- `assets/` — foto, maskot, garis kontur (`contour.svg`), dan font (Manrope, DM Sans, Instrument Serif; lisensi Instrument Serif di `assets/fonts/OFL.txt`)
 
 ## Menjalankan
 

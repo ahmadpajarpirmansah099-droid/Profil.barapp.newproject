@@ -88,6 +88,7 @@
   /* ---------- Scroll: progress bar, photo drift, manifesto ---------- */
   const progressBar = document.getElementById('progressBar');
   const drifters = [...document.querySelectorAll('[data-drift]')];
+  const shiftScene = document.querySelector('.shift-scene');
   let ticking = false;
 
   function updateScroll() {
@@ -101,6 +102,13 @@
         const p = clamp((window.innerHeight - r.top) / (window.innerHeight + r.height), 0, 1);
         img.style.setProperty('--drift', ((p - .5) * distance).toFixed(1) + 'px');
       });
+    }
+    // Change pose as the illustration passes the middle of the screen on the way to Barapp.
+    if (shiftScene && !reduceMotion.matches) {
+      const r = shiftScene.getBoundingClientRect();
+      shiftScene.classList.toggle('at-laptop', r.top + r.height / 2 < window.innerHeight * .53);
+    } else {
+      shiftScene?.classList.remove('at-laptop');
     }
     lightWords();
     ticking = false;

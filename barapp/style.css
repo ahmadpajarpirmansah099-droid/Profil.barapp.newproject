@@ -1,0 +1,58 @@
+/* Barapp project page. Tokens, header, menu, buttons and motion come from ../style.css. */
+
+/* ---------- Hero: same lime as the Barapp section on the profile, so the click lands somewhere familiar ---------- */
+.bp-hero { background: var(--lime); padding-block: calc(var(--header-h) + clamp(56px, 9vw, 120px)) clamp(40px, 5vw, 72px); overflow: clip; }
+.bp-hero-grid { display: grid; grid-template-columns: 1.1fr 1fr; align-items: end; gap: clamp(32px, 6vw, 90px); }
+.bp-hero .label { color: #3b4a10; }
+.bp-hero h1 { margin-top: 14px; font-size: clamp(5rem, 15vw, 13rem); line-height: .8; }
+.bp-hero h1 .serif { font-size: 1.1em; }
+.bp-hero-copy p { color: #2c3320; }
+.bp-hero-copy p + p { margin-top: 14px; }
+.bp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 28px; }
+.bp-link { padding-block: 4px; border-bottom: 2px solid var(--ink); font: 700 .85rem var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.bp-link:hover { border-bottom-color: transparent; }
+.bp-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 clamp(16px, 2vw, 28px); margin-top: clamp(48px, 7vw, 96px); }
+.bp-features dt { display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--ink); font: 700 1rem var(--display); text-transform: uppercase; }
+.bp-features dt::after { content: "✳"; color: #3b4a10; }
+.bp-features dd { margin: 6px 0 22px; color: #2c3320; font-size: .9rem; line-height: 1.5; }
+
+/* ---------- Guide ---------- */
+.bp-guide { padding-block: var(--pad); }
+.bp-guide .exp-count { display: flex; align-items: baseline; gap: 12px; max-width: 28ch; font-size: .85rem; line-height: 1.4; }
+.bp-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 clamp(16px, 2vw, 28px); }
+.bp-index a { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line-dark); }
+.bp-index b { font: 400 1.5rem/1 var(--serif); color: var(--lime); }
+.bp-index span { font: 700 .95rem/1.3 var(--display); text-transform: uppercase; transition: color .2s ease; }
+.bp-index small { color: var(--muted-dark); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.bp-index a:hover span, .bp-index a:focus-visible span { color: var(--lime); }
+
+.bp-chapter { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; gap: clamp(24px, 4vw, 56px); margin-top: clamp(48px, 6vw, 80px); padding-top: clamp(40px, 5vw, 64px); border-top: 1px solid var(--line-dark); }
+/* The cut corner of the profile cards, on the top left: the bottom belongs to the video controls. */
+.bp-clip { --notch: 30px; position: relative; container-type: inline-size; aspect-ratio: 16 / 9; overflow: hidden; background: #fff;
+  clip-path: polygon(var(--notch) 0, 100% 0, 100% 100%, 0 100%, 0 var(--notch)); }
+.bp-clip video { display: block; width: 100%; height: 100%; background: #fff; }
+/* Looks like the clip's own opening card, so pressing play carries on without a jump. */
+.bp-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: max(4px, .6cqw); padding: 24px; border: 0; background: #fff; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+.bp-cover[hidden] { display: none; }
+.bp-cover-eyebrow { color: #6b6f63; font: 600 max(9px, .85cqw)/1.4 var(--body); letter-spacing: .2em; text-transform: uppercase; }
+.bp-cover-title { font: 700 max(20px, 5.2cqw)/1.05 var(--display); letter-spacing: -.03em; }
+.bp-cover-sub { color: #6b6f63; font-size: max(12px, 1.9cqw); line-height: 1.3; }
+.bp-play { position: relative; width: max(46px, 7.5cqw); height: max(46px, 7.5cqw); margin-top: max(10px, 2cqw); border-radius: 12px; background: var(--lime); transition: transform .25s ease; }
+.bp-play::after { content: ""; position: absolute; left: 54%; top: 50%; transform: translate(-50%, -50%); border-style: solid; border-width: .55em 0 .55em .9em; border-color: transparent transparent transparent var(--ink); font-size: max(14px, 1.9cqw); }
+.bp-cover:hover .bp-play, .bp-cover:focus-visible .bp-play { transform: translateY(-3px) rotate(-4deg); }
+.bp-cover:focus-visible { outline: 3px solid var(--lime); outline-offset: -3px; }
+.bp-time { position: absolute; right: max(10px, 1.4cqw); bottom: max(10px, 1.4cqw); padding: 3px 10px; border-radius: 99px; background: var(--ink); color: var(--lime); font: 700 12px var(--display); font-variant-numeric: tabular-nums; }
+
+.bp-text h3 { margin: 12px 0 10px; font-size: clamp(1.8rem, 3vw, 2.6rem); }
+.bp-sub { margin-bottom: 24px; }
+.bp-steps { display: grid; gap: 14px; counter-reset: step; }
+.bp-steps li { position: relative; min-height: 28px; padding-left: 44px; counter-increment: step; color: var(--muted-dark); font-size: .95rem; line-height: 1.55; }
+.bp-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--lime); color: var(--ink); font: 700 .8rem var(--display); }
+.bp-steps b { color: var(--paper); font-weight: 600; }
+.bp-tip { margin-top: 24px; padding: 12px 16px; border-left: 2px solid var(--lime); background: rgba(242, 242, 234, .05); font-size: .88rem; line-height: 1.55; }
+
+@media (max-width: 760px) {
+  .bp-hero-grid, .bp-chapter { grid-template-columns: minmax(0, 1fr); }
+  .bp-index { grid-template-columns: minmax(0, 1fr); }
+  .bp-clip { --notch: 20px; }
+}

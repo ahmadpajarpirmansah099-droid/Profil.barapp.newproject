@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#d2ff3a">
+  <meta name="description" content="Barapp, proyek pribadi Ahmad Pajar: aplikasi buat ngurus stok, waiting list, reservasi, dan voucher di restoran. Lengkap dengan panduan video.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Barapp — Proyek pribadi Ahmad Pajar">
+  <meta property="og:description" content="Aplikasi buat ngurus stok, waiting list, reservasi, dan voucher di restoran. Lengkap dengan panduan video.">
+  <meta property="og:url" content="https://profil.barapp.site/barapp/">
+  <meta property="og:image" content="https://profil.barapp.site/assets/portrait-suit.webp">
+  <link rel="icon" type="image/webp" href="../assets/mascot-rest-body.webp">
+  <title>Barapp — Proyek pribadi Ahmad Pajar</title>
+  <link rel="stylesheet" href="../style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=1">
+  <script src="../script.js?v=12" defer></script>
+  <script src="script.js?v=1" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Lewati ke konten</a>
+  <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+  <header class="site-header">
+    <a class="pill" href="../"><span aria-hidden="true">←</span> Profil</a>
+    <a class="brand" href="../"><img src="../assets/mascot-rest-body.webp" alt=""><span><span class="serif">Ahmad</span> Pajar</span></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu"><span class="sr-only">Buka menu</span><i></i><i></i></button>
+  </header>
+
+  <nav class="menu contour" id="menu" aria-label="Menu utama">
+    <ul>
+      <li style="--i:0"><a href="#top">Barapp</a></li>
+      <li style="--i:1"><a href="#panduan">Panduan</a></li>
+      <li style="--i:2"><a href="../">Profil</a></li>
+      <li style="--i:3"><a href="../#kontak">Kontak</a></li>
+    </ul>
+    <p class="menu-foot"><a href="https://www.instagram.com/kvnsyst/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="mailto:ahmadpajarpirmansah099@gmail.com">Email</a></p>
+  </nav>
+
+  <main id="main">
+    <section class="bp-hero" aria-labelledby="bp-title">
+      <div class="wrap bp-hero-grid">
+        <div>
+          <p class="label">Proyek pribadi</p>
+          <h1 id="bp-title">Barapp<span class="serif">.</span></h1>
+        </div>
+        <div class="bp-hero-copy">
+          <p>Awalnya gua pengin lebih gampang ngecek stok dan ngitung HPP. Dari situ gua mulai bikin Barapp. Sekarang ada tempat buat nyatet bahan dan resep, sampai ngurus waiting list dan reservasi.</p>
+          <p>Aplikasinya khusus tim restoran dan perlu login, jadi cara pakainya gua taruh di sini dalam bentuk video.</p>
+          <div class="bp-actions">
+            <a class="btn" href="#panduan">Tonton panduan <span aria-hidden="true">↓</span></a>
+            <a class="bp-link" href="https://barapp.site" target="_blank" rel="noopener noreferrer">Buka aplikasi <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </div>
+      <dl class="wrap bp-features">
+        <div><dt>Stok &amp; HPP</dt><dd>Catat bahan dan resep, terus hitung biaya tiap minuman.</dd></div>
+        <div><dt>Waiting list</dt><dd>Antrean tamu dengan nomor urut otomatis dan Seating Time.</dd></div>
+        <div><dt>Reservasi</dt><dd>Pesan tempat di kalender, lalu dudukkan tamunya pas datang.</dd></div>
+        <div><dt>Voucher QR</dt><dd>Pindai voucher pakai kamera. Satu voucher cuma bisa dipakai sekali.</dd></div>
+        <div><dt>Rekap</dt><dd>Angka tamu selama sebulan, sampai laporan Excel.</dd></div>
+      </dl>
+    </section>
+
+    <section class="bp-guide dark contour" id="panduan" aria-labelledby="panduan-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="label">Panduan video</p>
+          <h2 id="panduan-title">Cara pakai <span class="serif">Barapp</span>.</h2>
+          <p class="exp-count"><strong>7</strong> <span>video singkat, totalnya sekitar 5 menit.</span></p>
+        </div>
+        <p class="section-intro reveal">Ini panduan yang sama dengan yang dipakai tim di dalam aplikasi. Semua nama, outlet, dan angka di video ini data contoh, bukan data restoran asli.</p>
+        <ol class="bp-index reveal" aria-label="Daftar video">
+          <li><a href="#tamu"><b>01</b><span>Tambah tamu baru</span><small>0:39</small></a></li>
+          <li><a href="#duduk"><b>02</b><span>Dudukkan &amp; selesaikan tamu</span><small>0:41</small></a></li>
+          <li><a href="#reservasi"><b>03</b><span>Bikin &amp; dudukkan reservasi</span><small>1:05</small></a></li>
+          <li><a href="#ringkasan"><b>04</b><span>Pantau ringkasan &amp; riwayat</span><small>0:42</small></a></li>
+          <li><a href="#rekap"><b>05</b><span>Lihat rekap bulanan</span><small>0:46</small></a></li>
+          <li><a href="#seating"><b>06</b><span>Atur Seating Time</span><small>0:32</small></a></li>
+          <li><a href="#voucher"><b>07</b><span>Pakai voucher tamu</span><small>1:03</small></a></li>
+        </ol>
+
+        <article class="bp-chapter reveal" id="tamu">
+          <div class="bp-clip">
+            <video src="video/tamu.mp4" preload="none" playsinline aria-label="Video: Tambah tamu baru"></video>
+            <button class="bp-cover" type="button" aria-label="Putar video Tambah tamu baru">
+              <span class="bp-cover-eyebrow">barapp · Guest Operational</span>
+              <span class="bp-cover-title">Tambah tamu baru</span>
+              <span class="bp-cover-sub">Catat tamu yang datang ke antrean</span>
+              <span class="bp-play" aria-hidden="true"></span>
+              <span class="bp-time">0:39</span>
+            </button>
+          </div>
+          <div class="bp-text">
+            <p class="label">Bab 01</p>
+            <h3>Tambah tamu baru</h3>
+            <p class="bp-sub">Catat tamu yang datang ke antrean.</p>
+            <ol class="bp-steps">
+              <li>Tekan tombol <b>+</b> di pojok kanan bawah, lalu pilih <b>Tambah Tamu</b>.</li>
+              <li>Tulis nama tamu.</li>
+              <li>Atur jumlah orang dengan tombol <b>−</b> dan&nbsp;<b>+</b>.</li>
+              <li>Pilih area duduk: <b>Smoking</b> atau <b>Non&nbsp;Smoking</b>.</li>
+              <li>Tekan <b>Simpan tamu</b>. Tamu langsung masuk antrean dengan nomor urut otomatis.</li>
+            </ol>
+            <p class="bp-tip">Angka di halaman utama menunjukkan total tamu, yang menunggu, dan yang sudah selesai.</p>
+          </div>
+        </article>
+
+        <article class="bp-chapter reveal" id="duduk">
+          <div class="bp-clip">
+            <video src="video/duduk.mp4" preload="none" playsinline aria-label="Video: Dudukkan dan selesaikan tamu"></video>
+            <button class="bp-cover" type="button" aria-label="Putar video Dudukkan dan selesaikan tamu">
+              <span class="bp-cover-eyebrow">barapp · Guest Operational</span>
+              <span class="bp-cover-title">Dudukkan &amp; selesaikan tamu</span>
+              <span class="bp-cover-sub">Dari antrean sampai kunjungan selesai</span>
+              <span class="bp-play" aria-hidden="true"></span>
+              <span class="bp-time">0:41</span>
+            </button>
+          </div>
+          <div class="bp-text">
+            <p class="label">Bab 02</p>
+            <h3>Dudukkan &amp; selesaikan tamu</h3>
+            <p class="bp-sub">Dari antrean sampai kunjungan selesai.</p>
+            <ol class="bp-steps">
+              <li>Buka daftar antrean lewat <b>Lihat semua</b>.</li>
+              <li>Meja sudah siap? Tekan <b>Duduk</b> di kartu tamu.</li>
+              <li>Isi nomor meja, lalu tekan <b>Ya, dudukkan</b>.</li>
+              <li>Tamu pindah ke tab <b>Duduk</b>, lengkap dengan sisa Seating Time.</li>
+              <li>Tamu sudah pulang? Tekan <b>Selesaikan</b>. Kunjungannya tercatat di tab <b>Selesai</b>.</li>
+            </ol>
+          </div>
+        </article>
+
+        <article class="bp-chapter reveal" id="reservasi">
+          <div class="bp-clip">
+            <video src="video/reservasi.mp4" preload="none" playsinline aria-label="Video: Bikin dan dudukkan reservasi"></video>
+            <button class="bp-cover" type="button" aria-label="Putar video Bikin dan dudukkan reservasi">
+              <span class="bp-cover-eyebrow">barapp · Guest Operational</span>
+              <span class="bp-cover-title">Bikin &amp; dudukkan reservasi</span>
+              <span class="bp-cover-sub">Pesan tempat, lalu sambut saat tamunya datang</span>
+              <span class="bp-play" aria-hidden="true"></span>
+              <span class="bp-time">1:05</span>
+            </button>
+          </div>
+          <div class="bp-text">
+            <p class="label">Bab 03</p>
+            <h3>Bikin &amp; dudukkan reservasi</h3>
+            <p class="bp-sub">Pesan tempat, lalu sambut saat tamunya datang.</p>
+            <ol class="bp-steps">
+              <li>Tekan <b>+ Reservasi</b> di halaman utama.</li>
+              <li>Isi nama dan jumlah orang.</li>
+              <li>Pilih tanggal dan jam datang.</li>
+              <li>Tambahkan catatan kalau perlu, lalu tekan <b>Simpan reservasi</b>. Reservasinya muncul di kalender.</li>
+              <li>Hari H tamunya datang? Buka <b>Hari ini</b>, tekan <b>Dudukkan</b>, isi nomor meja, lalu <b>Konfirmasi duduk</b>.</li>
+            </ol>
+            <p class="bp-tip">Tamu reservasi yang sudah duduk otomatis masuk ke daftar tamu.</p>
+          </div>
+        </article>
+
+        <article class="bp-chapter reveal" id="ringkasan">
+          <div class="bp-clip">
+            <video src="video/ringkasan.mp4" preload="none" playsinline aria-label="Video: Pantau ringkasan dan riwayat"></video>
+            <button class="bp-cover" type="button" aria-label="Putar video Pantau ringkasan dan riwayat">
+              <span class="bp-cover-eyebrow">barapp · Guest Operational</span>
+              <span class="bp-cover-title">Pantau ringkasan &amp; riwayat</span>
+              <span class="bp-cover-sub">Lihat ramai-sepinya tamu dari hari ke hari</span>
+              <span class="bp-play" aria-hidden="true"></span>
+              <span class="bp-time">0:42</span>
+            </button>
+          </div>
+          <div class="bp-text">
+            <p class="label">Bab 04</p>
+            <h3>Pantau ringkasan &amp; riwayat</h3>
+            <p class="bp-sub">Lihat ramai-sepinya tamu dari hari ke hari.</p>
+            <ol class="bp-steps">
+              <li>Tekan ikon kalender di halaman utama.</li>
+              <li>Pilih tanggal awal dan akhir, lalu tekan <b>Terapkan rentang</b>. Semua angka ikut rentang itu.</li>
+              <li>Grafik <b>Tren Kunjungan</b> menunjukkan tamu per hari. Ganti tampilannya ke <b>Jumlah Nama</b> atau <b>Pack</b>.</li>
+              <li>Cari tamu yang pernah datang: tombol <b>+</b>, pilih <b>Riwayat</b>, lalu ketik namanya.</li>
+            </ol>
+          </div>
+        </article>
+
+        <article class="bp-chapter reveal" id="rekap">
+          <div class="bp-clip">
+            <video src="video/rekap.mp4" preload="none" playsinline aria-label="Video: Lihat rekap bulanan"></video>
+            <button class="bp-cover" type="button" aria-label="Putar video Lihat rekap bulanan">
+              <span class="bp-cover-eyebrow">barapp · Guest Operational</span>
+              <span class="bp-cover-title">Lihat rekap bulanan</span>
+              <span class="bp-cover-sub">Jumlah tamu dan reservasi selama sebulan</span>
+              <span class="bp-play" aria-hidden="true"></span>
+              <span class="bp-time">0:46</span>
+            </button>
+          </div>
+          <div class="bp-text">
+            <p class="label">Bab 05</p>
+            <h3>Lihat rekap bulanan</h3>
+            <p class="bp-sub">Jumlah tamu dan reservasi selama sebulan.</p>
+            <ol class="bp-steps">
+              <li>Tekan tombol <b>+</b>, lalu pilih <b>Rekap Bulanan</b>.</li>
+              <li>Grafik menunjukkan jam ramai tamu yang menunggu. Ganti ke <b>Pack</b> atau <b>Lama tunggu</b>.</li>
+              <li>Kotak di bawahnya menghitung tamu menurut cara masuk. Tekan kotak untuk melihat daftar tamunya.</li>
+              <li>Reservasi yang sudah lewat harinya perlu dijawab: tekan <b>Datang</b> atau <b>Tidak datang</b>, lalu <b>OK</b>.</li>
+              <li>Butuh laporan? Tekan <b>Download Excel</b>.</li>
+            </ol>
+          </div>
+        </article>
+
+        <article class="bp-chapter reveal" id="seating">
+          <div class="bp-clip">
+            <video src="video/seating.mp4" preload="none" playsinline aria-label="Video: Atur Seating Time"></video>
+            <button class="bp-cover" type="button" aria-label="Putar video Atur Seating Time">
+              <span class="bp-cover-eyebrow">barapp · Guest Operational</span>
+              <span class="bp-cover-title">Atur Seating Time</span>
+              <span class="bp-cover-sub">Batas waktu duduk tamu di kartu antrean</span>
+              <span class="bp-play" aria-hidden="true"></span>
+              <span class="bp-time">0:32</span>
+            </button>
+          </div>
+          <div class="bp-text">
+            <p class="label">Bab 06</p>
+            <h3>Atur Seating Time</h3>
+            <p class="bp-sub">Batas waktu duduk tamu di kartu antrean.</p>
+            <ol class="bp-steps">
+              <li>Buka <b>Pengaturan</b> dari menu samping.</li>
+              <li>Tekan <b>−</b> atau <b>+</b> untuk mengubah durasinya, dalam menit.</li>
+              <li>Tekan <b>Simpan</b>.</li>
+              <li>Sisa waktunya tampil di kartu tamu yang sedang duduk.</li>
+            </ol>
+          </div>
+        </article>
+
+        <article class="bp-chapter reveal" id="voucher">
+          <div class="bp-clip">
+            <video src="video/voucher.mp4" preload="none" playsinline aria-label="Video: Pakai voucher tamu"></video>
+            <button class="bp-cover" type="button" aria-label="Putar video Pakai voucher tamu">
+              <span class="bp-cover-eyebrow">barapp · Guest Operational</span>
+              <span class="bp-cover-title">Pakai voucher tamu</span>
+              <span class="bp-cover-sub">Pindai QR voucher saat mencatat tamu</span>
+              <span class="bp-play" aria-hidden="true"></span>
+              <span class="bp-time">1:03</span>
+            </button>
+          </div>
+          <div class="bp-text">
+            <p class="label">Bab 07</p>
+            <h3>Pakai voucher tamu</h3>
+            <p class="bp-sub">Pindai QR voucher saat mencatat tamu.</p>
+            <ol class="bp-steps">
+              <li>Tekan <b>+</b>, lalu <b>Tambah Tamu</b>. Isi nama dan nomor WhatsApp: nomor WhatsApp wajib kalau tamu pakai voucher.</li>
+              <li>Di bagian <b>Voucher</b>, tekan <b>Pindai atau ketik kode</b>, lalu arahkan kamera ke QR di voucher.</li>
+              <li>QR susah dibaca? Ketik kodenya (cukup 8 karakter setelah awalan), lalu tekan <b>Cari</b>.</li>
+              <li>Hijau artinya voucher bisa dipakai. Tekan <b>Tukar &amp; simpan tamu</b>. Vouchernya langsung tercatat terpakai dan kelihatan di Detail tamu.</li>
+              <li>Merah atau kuning artinya voucher belum bisa dipakai, alasannya tertulis di layar (misalnya sudah dipakai atau kedaluwarsa). Tamu tetap bisa disimpan tanpa voucher.</li>
+            </ol>
+            <p class="bp-tip">Form reservasi juga punya bagian Voucher. Vouchernya terikat ke reservasi, otomatis terpakai saat tamunya datang, dan aktif lagi kalau reservasinya dibatalkan.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer dark"><div class="wrap"><span>Ahmad Pajar · Barapp</span><a href="../"><span aria-hidden="true">←</span> Balik ke profil</a></div></footer>
+</body>
+</html>

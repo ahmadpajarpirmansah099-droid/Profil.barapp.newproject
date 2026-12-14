@@ -13,8 +13,17 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/webp" href="assets/mascot-rest-body.webp">
   <title>Ahmad Pajar — Barista &amp; AI Enthusiast</title>
-  <link rel="stylesheet" href="style.css?v=19">
-  <script src="script.js?v=13" defer></script>
+  <!-- Set before first paint so the scroll-built 3D intro never flashes its no-JS layout. -->
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="style.css?v=21">
+  <!-- three.js for the 3D room (room.js). three.module.min.js imports the unminified three.core.js
+       (284 KB gzip); the last entry swaps in the minified core (104 KB). -->
+  <script type="importmap">{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js"
+  } }</script>
+  <script src="script.js?v=15" defer></script>
   <script data-goatcounter="https://ahmadpajar.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body id="top">
@@ -38,36 +47,48 @@
     <p class="menu-foot"><a href="https://www.instagram.com/kvnsyst/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="mailto:ahmadpajarpirmansah099@gmail.com">Email</a></p>
   </nav>
 
+  <!-- The 3D room (room.js), fixed behind the page: it builds itself while the intro scrolls,
+       then the camera moves to the object of the section on screen. -->
+  <div class="room-stage" aria-hidden="true"><div class="room-canvas"></div></div>
+
   <main id="main">
-    <section class="hero contour" aria-labelledby="hero-title">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <p class="label hero-byline">Ahmad Pajar <span>Barista &amp; AI Enthusiast</span></p>
-          <h1 id="hero-title">Belajar dari <em>tetesan kopi</em><span class="hero-ending">sampai angka dan <span class="brush">proses di baliknya.</span></span></h1>
+    <!-- Tall intro: script.js writes its scroll progress to --p, room.js builds the room from it. -->
+    <section class="room-intro" aria-labelledby="hero-title">
+      <div class="room-sticky">
+        <div class="room-hello">
+          <p class="label">Halo, selamat datang</p>
+          <p class="hello-big">Gua <em>Pajar</em>.</p>
+          <p class="hello-hint">Scroll pelan-pelan, gua ajak masuk ke ruangan gua <span aria-hidden="true">↓</span></p>
+        </div>
+        <div class="room-title">
+          <p class="label">Barista &amp; AI Enthusiast</p>
+          <h1 id="hero-title">Ahmad <em>Pajar</em></h1>
+          <p class="room-lead">Belajar dari tetesan kopi sampai angka dan <span class="brush">proses di baliknya.</span></p>
           <a class="now-card" href="#perjalanan"><span class="label">Sekarang</span><strong>Head Bar · Lazy Jennie</strong></a>
         </div>
-        <figure class="hero-portrait">
-          <div class="hero-print" data-tilt><img src="assets/portrait-suit.webp" alt="Potret Ahmad Pajar mengenakan jas hitam" width="1022" height="1536" fetchpriority="high"></div>
-          <figcaption><span>Fig. 01</span> Ahmad Pajar</figcaption>
-        </figure>
-        <a class="hero-down" href="#manifesto"><span aria-hidden="true">↓</span> Lanjut ke cerita</a>
       </div>
     </section>
 
-    <section class="manifesto dark" id="manifesto" aria-label="Pembuka">
-      <div class="manifesto-inner contour">
-        <p class="manifesto-text">Sebelum gelas pertama sampai ke <em>meja</em>, ada <em>bahan</em> yang disiapin, resep yang dicek, dan <em>stok</em> yang dicatat.</p>
-      </div>
-    </section>
+    <!-- Hotspots that room.js keeps on the objects: apron, espresso machine, notebook, laptop, BUKA sign. -->
+    <div class="room-spots">
+      <a class="spot" data-spot="tentang" href="#tentang"><i aria-hidden="true">01</i><span>Tentang</span></a>
+      <a class="spot" data-spot="perjalanan" href="#perjalanan"><i aria-hidden="true">02</i><span>Pengalaman</span></a>
+      <a class="spot" data-spot="sehari-hari" href="#sehari-hari"><i aria-hidden="true">03</i><span>Sehari-hari</span></a>
+      <a class="spot" data-spot="barapp" href="#barapp"><i aria-hidden="true">04</i><span>Barapp</span></a>
+      <a class="spot" data-spot="kontak" href="#kontak"><i aria-hidden="true">05</i><span>Kontak</span></a>
+    </div>
 
     <section class="about" id="tentang">
       <div class="wrap about-grid">
-        <figure class="about-photo reveal"><div class="photo" data-tilt><img data-drift src="assets/lazy-jennie-bar.webp" alt="Gua lagi nyiapin minuman di bar Lazy Jennie" loading="lazy"></div><figcaption>Lazy Jennie · Di balik bar</figcaption></figure>
+        <figure class="about-portrait reveal">
+          <div class="print" data-tilt><img src="assets/portrait-suit.webp" alt="Potret Ahmad Pajar mengenakan jas hitam" width="1022" height="1536" loading="lazy"></div>
+          <figcaption><span>Fig. 01</span> Ahmad Pajar</figcaption>
+        </figure>
         <div class="about-copy reveal">
-          <figure class="about-float"><div class="photo"><img src="assets/sejoli-portrait.webp" alt="Gua pakai apron Rumah Sejoli" loading="lazy"></div><figcaption>Rumah Sejoli</figcaption></figure>
-          <p class="label">Tentang gua</p>
+          <p class="label"><span class="num">01</span> Tentang gua</p>
           <p class="quote">Gua Pajar. Sehari-hari gua pegang bar di <b>Lazy Jennie</b>. Di sela shift, gua suka ngulik <b>AI</b> dan bikin Barapp buat urusan yang gua temuin sendiri di restoran.</p>
           <p>Pas bar belum buka, gua biasanya ngecek bahan, nyiapin station, terus lihat apa yang perlu diisi lagi. Dari situ gua mulai penasaran sama angka di balik segelas minuman. Berapa biaya bahannya? Stok yang kecatat sama nggak sama yang ada di rak?</p>
+          <figure class="about-photo"><div class="photo" data-tilt><img data-drift src="assets/lazy-jennie-bar.webp" alt="Gua lagi nyiapin minuman di bar Lazy Jennie" loading="lazy"></div><figcaption>Lazy Jennie · Di balik bar</figcaption></figure>
         </div>
       </div>
     </section>
@@ -75,7 +96,7 @@
     <section class="experience dark" id="perjalanan">
       <div class="wrap">
         <div class="section-head reveal">
-          <p class="label">Pengalaman</p>
+          <p class="label"><span class="num">02</span> Pengalaman</p>
           <h2>Di balik <span class="serif">bar</span>.</h2>
           <p class="exp-count"><strong>3</strong> <span>tahun berturut-turut ikut persiapan pembukaan restoran.</span></p>
         </div>
@@ -106,7 +127,7 @@
     <section class="daily contour" id="sehari-hari">
       <div class="wrap daily-split">
         <div class="reveal">
-          <p class="label">Sehari-hari</p>
+          <p class="label"><span class="num">03</span> Sehari-hari</p>
           <h2>Di <span class="scribble">bar</span></h2>
           <p class="daily-sub">Yang gua urus tiap shift, dari sebelum buka sampai gelas terakhir.</p>
           <dl class="skills">
@@ -224,7 +245,7 @@
 
     <section class="barapp" id="barapp">
       <div class="wrap barapp-grid reveal">
-        <div><p class="label">Proyek pribadi</p><h2>Barapp<span class="serif">.</span></h2></div>
+        <div><p class="label"><span class="num">04</span> Proyek pribadi</p><h2>Barapp<span class="serif">.</span></h2></div>
         <div>
           <p>Awalnya gua pengin lebih gampang ngecek stok dan ngitung HPP. Dari situ gua mulai bikin Barapp. Sekarang ada tempat buat nyatet bahan dan resep, sampai ngurus waiting list dan reservasi.</p>
           <a class="btn" href="barapp/">Lihat Barapp <span aria-hidden="true">→</span></a>
@@ -235,7 +256,7 @@
     <section class="contact dark contour" id="kontak">
       <div class="wrap contact-grid">
         <div class="reveal">
-          <p class="label">Kontak</p>
+          <p class="label"><span class="num">05</span> Kontak</p>
           <h2>Makasih udah <span class="serif">mampir</span>.</h2>
           <p>Kalau lu mau ngobrol soal kopi atau Barapp, gua ada di sini.</p>
           <div class="contact-icons" role="group" aria-label="Hubungi Pajar">

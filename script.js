@@ -41,48 +41,20 @@
     }
   });
 
-  /* ---------- Manifesto: wrap every word so it can light up ---------- */
-  const manifesto = document.querySelector('.manifesto');
-  const words = [];
-  if (manifesto) {
-    const text = manifesto.querySelector('.manifesto-text');
-    const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    nodes.forEach((node) => {
-      const frag = document.createDocumentFragment();
-      node.textContent.split(/(\s+)/).forEach((part) => {
-        if (!part) return;
-        if (/^\s+$/.test(part)) { frag.append(part); return; }
-        const span = document.createElement('span');
-        span.className = 'w';
-        span.textContent = part;
-        frag.append(span);
-        words.push(span);
-      });
-      node.replaceWith(frag);
-    });
+  /* ---------- 3D room intro: scroll progress goes to --p, room.js builds the room from it ---------- */
+  const intro = document.querySelector('.room-intro');
+  function introProgress() {
+    if (!intro) return;
+    const r = intro.getBoundingClientRect();
+    const travel = r.height - window.innerHeight;
+    const p = reduceMotion.matches || travel <= 0 ? 1 : clamp(-r.top / travel, 0, 1);
+    intro.style.setProperty('--p', p.toFixed(4));
   }
-
-  // How many words are lit for a given scroll progress through the pinned manifesto.
-  // progress: 0 when the section reaches the top of the screen, 1 when it is about to leave.
-  // total: number of words. The caller rounds and clamps the result.
-  function litWordCount(progress, total) {
-    // Finish at 80% so the whole sentence stays readable before the section scrolls away.
-    const t = clamp((progress - .05) / .75, 0, 1);
-    return (1 - (1 - t) * (1 - t)) * total; // ease-out: fast start, slower toward the last words
-  }
-
-  function lightWords() {
-    if (!manifesto || !words.length) return;
-    let count = words.length;
-    if (!reduceMotion.matches) {
-      const r = manifesto.getBoundingClientRect();
-      const travel = r.height - window.innerHeight;
-      const progress = travel > 0 ? clamp(-r.top / travel, 0, 1) : 1;
-      count = clamp(Math.round(litWordCount(progress, words.length)), 0, words.length);
-    }
-    words.forEach((w, i) => w.classList.toggle('is-lit', i < count));
+  if (intro) {
+    // No WebGL or the CDN is down: .no-3d turns the intro back into a plain title screen.
+    import('./room.js?v=1')
+      .then(m => m.mountRoom(intro, { reduceMotion }))
+      .catch(() => intro.classList.add('no-3d'));
   }
 
   /* ---------- 3D tilt: photos and cards lean toward the pointer (mouse only) ---------- */
@@ -106,7 +78,7 @@
     });
   });
 
-  /* ---------- Scroll: progress bar, photo drift, manifesto ---------- */
+  /* ---------- Scroll: progress bar, photo drift, room intro ---------- */
   const progressBar = document.getElementById('progressBar');
   const drifters = [...document.querySelectorAll('[data-drift]')];
   const shiftScene = document.querySelector('.shift-scene');
@@ -131,7 +103,7 @@
     } else {
       shiftScene?.classList.remove('at-laptop');
     }
-    lightWords();
+    introProgress();
     ticking = false;
   }
 

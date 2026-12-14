@@ -9,8 +9,6 @@
 .bp-hero-copy p { color: #2c3320; }
 .bp-hero-copy p + p { margin-top: 14px; }
 .bp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 28px; }
-.bp-link { padding-block: 4px; border-bottom: 2px solid var(--ink); font: 700 .85rem var(--display); letter-spacing: .05em; text-transform: uppercase; }
-.bp-link:hover { border-bottom-color: transparent; }
 .bp-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 clamp(16px, 2vw, 28px); margin-top: clamp(48px, 7vw, 96px); }
 .bp-features dt { display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--ink); font: 700 1rem var(--display); text-transform: uppercase; }
 .bp-features dt::after { content: "✳"; color: #3b4a10; }

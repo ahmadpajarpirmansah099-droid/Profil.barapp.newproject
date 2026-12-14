@@ -85,6 +85,27 @@
     words.forEach((w, i) => w.classList.toggle('is-lit', i < count));
   }
 
+  /* ---------- 3D tilt: photos and cards lean toward the pointer (mouse only) ---------- */
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  document.querySelectorAll('[data-tilt]').forEach((el) => {
+    el.addEventListener('pointermove', (e) => {
+      if (!finePointer.matches || reduceMotion.matches) return;
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - .5;
+      const y = (e.clientY - r.top) / r.height - .5;
+      el.style.setProperty('--ry', (x * 12).toFixed(2) + 'deg');
+      el.style.setProperty('--rx', (y * -12).toFixed(2) + 'deg');
+      el.style.setProperty('--gx', ((x + .5) * 100).toFixed(1) + '%');
+      el.style.setProperty('--gy', ((y + .5) * 100).toFixed(1) + '%');
+      el.classList.add('is-tilting');
+    });
+    el.addEventListener('pointerleave', () => {
+      el.classList.remove('is-tilting');
+      el.style.removeProperty('--rx');
+      el.style.removeProperty('--ry');
+    });
+  });
+
   /* ---------- Scroll: progress bar, photo drift, manifesto ---------- */
   const progressBar = document.getElementById('progressBar');
   const drifters = [...document.querySelectorAll('[data-drift]')];

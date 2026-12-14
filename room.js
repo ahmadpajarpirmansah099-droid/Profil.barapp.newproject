@@ -1,7 +1,8 @@
-// 3D intro: a cube unfolds into Pajar's room (coffee bar on the left wall, Barapp desk on the
-// back wall) while the intro section scrolls. script.js imports this module and writes the
-// scroll progress to --p on the section; everything here is a function of that progress.
-// The espresso machine and the laptop are links to their sections (canvas click + HTML hotspots).
+// Pajar's room in 3D. While the intro scrolls, a cube unfolds into the room (coffee bar on the
+// left wall, Barapp desk on the back wall); script.js writes that progress to --p on the intro.
+// After the intro the room stays fixed behind the page and the camera moves to the object of the
+// section on screen (SHOTS). Five objects link to their sections (canvas click or the HTML
+// hotspots), a few others react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -9,7 +10,9 @@ const C = {
   wall: 0xf4f4ee, floor: 0x2b3024, ink: 0x22261b, ink2: 0x3a3f31, lime: 0xd2ff3a, limeDeep: 0x9cbf1e,
   white: 0xfbfbf7, khaki: 0xb5b69c, steel: 0xc7cac0, leaf: 0x7f9f2b,
 };
-const clamp01 = v => Math.min(1, Math.max(0, v));
+const DEG = Math.PI / 180;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const clamp01 = v => clamp(v, 0, 1);
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 const easeBack = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2));
@@ -126,6 +129,33 @@ function skyTexture() {
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
   });
 }
+function tagTexture() {
+  return canvasTex(256, 96, (g, w, h) => {
+    g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#22261b'; g.font = font(700, 54, '--display'); g.textAlign = 'center'; g.fillText('PAJAR', w / 2, 68);
+  });
+}
+function signTexture() {
+  return canvasTex(256, 112, (g, w, h) => {
+    g.fillStyle = '#22261b'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#d2ff3a'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+    g.fillStyle = '#d2ff3a'; g.font = font(700, 62, '--display'); g.textAlign = 'center'; g.fillText('BUKA', w / 2, 78);
+  });
+}
+function notesTexture() {
+  return canvasTex(320, 220, (g, w, h) => {
+    g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#d6d8cc'; g.fillRect(w / 2 - 2, 0, 4, h);
+    g.fillStyle = '#22261b'; g.font = font(600, 24, '--body');
+    g.fillText('STOK', 20, 38); g.fillText('HPP', w / 2 + 18, 38);
+    g.fillStyle = '#9ea290';
+    for (let i = 0; i < 5; i++) {
+      g.fillRect(20, 62 + i * 30, 96 + (i * 37) % 34, 4);
+      g.fillRect(w / 2 + 18, 62 + i * 30, 84 + (i * 23) % 44, 4);
+    }
+    g.fillStyle = 'rgba(210, 255, 58, .85)'; g.fillRect(w / 2 + 14, 114, 112, 18);
+  });
+}
 
 /* ---------- Furniture (each built around its own base, so it can pop in from the floor) ---------- */
 function barCounter() {
@@ -213,10 +243,40 @@ function clock() {
     hand(.24, ((now.getHours() % 12) + now.getMinutes() / 60) / 12 * Math.PI * 2, C.ink),
     hand(.34, now.getMinutes() / 60 * Math.PI * 2, C.lime));
 }
+// Pajar's apron on a hook past the end of the counter. Built facing +z, then turned to face the room.
+function apron(tagTex) {
+  const s = new THREE.Shape();
+  s.moveTo(-.25, 1.6); s.lineTo(.25, 1.6); s.lineTo(.25, 1.1);
+  s.quadraticCurveTo(.45, 1.05, .45, .9); s.lineTo(.45, .05); s.lineTo(-.45, .05); s.lineTo(-.45, .9);
+  s.quadraticCurveTo(-.45, 1.05, -.25, 1.1); s.closePath();
+  const body = shade(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }), mat(C.ink)));
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(.25, .026, 8, 24, Math.PI), mat(C.lime));
+  strap.position.set(0, 1.6, .025);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(.3, .11), new THREE.MeshStandardMaterial({ map: tagTex, roughness: .9 }));
+  tag.position.set(0, 1.36, .053);
+  const g = part(-4.97, 2.3, 2.6, body, strap, tag,
+    box(.44, .3, .02, C.lime, 0, .34, .06, .02),
+    box(.09, .09, .14, C.ink, 0, 1.8, -.04, .02));
+  for (const x of [-.48, .48]) {
+    const tie = box(.045, .5, .02, C.lime, x, .48, .03, .01);
+    tie.rotation.z = x * .3;
+    g.add(tie);
+  }
+  g.rotation.y = Math.PI / 2;
+  return g;
+}
 function posters(texA, texB) {
   return pivot(part(0, 0, 0,
     box(1.42, 1.82, .06, C.ink, 1.3, 3.3, -4.97, .02), picture(1.3, 1.7, texA, 1.3, 4.21, -4.93, 'z'),
     box(1.6, 1.26, .06, C.ink, 3.35, 3.95, -4.97, .02), picture(1.48, 1.14, texB, 3.35, 4.58, -4.93, 'z')), 'center');
+}
+// "BUKA" sign hanging in the window on two strings; unlit so it reads like a lit sign.
+function openSign(tex) {
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(.78, .34), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  face.position.set(0, .21, .027);
+  const g = part(-1.6, 3.3, -4.76, box(.86, .42, .05, C.ink, 0, 0, 0, .04), face);
+  for (const x of [-.3, .3]) g.add(box(.012, 1.42, .012, C.ink2, x, .42, 0, .004));
+  return g;
 }
 function desk() {
   const g = part(2.4, 0, -4.15, box(4.0, .12, 1.7, C.white, 0, 1.65, 0, .04));
@@ -288,21 +348,48 @@ function rugAndTable() {
   rug.castShadow = false;
   return part(.9, 0, 1.0, rug,
     cyl(.38, .42, .05, C.ink, .2, .03, .2), cyl(.07, .07, .78, C.ink, .2, .05, .2, 12),
-    cyl(.78, .78, .1, C.white, .2, .8, .2, 40), cyl(.15, .12, .22, C.white, .35, .9, .05), cyl(.24, .24, .02, C.ink, .35, .9, .05, 24),
-    box(.55, .04, .72, C.ink, -.15, .9, .45, .02));
+    cyl(.78, .78, .1, C.white, .2, .8, .2, 40), cyl(.15, .12, .22, C.white, .6, .9, -.12), cyl(.24, .24, .02, C.ink, .6, .9, -.12, 24));
+}
+// Open notebook on the coffee table (stock and HPP notes) with a lime pencil.
+function notebook(tex) {
+  const pages = new THREE.Mesh(new THREE.PlaneGeometry(.74, .5), new THREE.MeshStandardMaterial({ map: tex, roughness: .95 }));
+  pages.rotation.x = -Math.PI / 2;
+  pages.position.y = .042;
+  pages.receiveShadow = true;
+  const pencil = cyl(.022, .022, .46, C.lime, 0, 0, 0, 8);
+  pencil.rotation.set(Math.PI / 2, 0, .4);
+  pencil.position.set(.12, .07, .02);
+  const g = part(.9, .9, 1.32, box(.8, .04, .56, C.ink, 0, 0, 0, .015), pages, pencil);
+  g.rotation.y = .3;
+  return g;
 }
 
+/* ---------- Camera tour ---------- */
+// What the camera looks at while each section is on screen. r: half the size of the area to frame
+// (world units); az: camera azimuth from +x toward +z; el: elevation (degrees).
+const SHOTS = {
+  tentang: { target: [-4.8, 3.15, 2.6], r: 1.9, az: 16, el: 16 },
+  perjalanan: { target: [-4.0, 2.85, -2.95], r: 1.9, az: 30, el: 22 },
+  'sehari-hari': { target: [1.0, .95, 1.2], r: 1.2, az: 52, el: 60 },
+  barapp: { target: [2.05, 2.25, -4.35], r: 1.3, az: 72, el: 14 },
+  kontak: { target: [-1.6, 3.8, -4.7], r: 1.5, az: 80, el: 12 },
+};
+const ISO_DIR = new THREE.Vector3(1, .86, 1).normalize();
+const KEYS = ['x', 'y', 'z', 'logT', 'az', 'el', 'ax', 'ay'];
+
 /* ---------- Mount ---------- */
-export async function mountRoom(intro, { reduceMotion }) {
-  const holder = intro.querySelector('.room-canvas');
-  const spots = [...intro.querySelectorAll('.spot')];
+export async function mountRoom({ intro, reduceMotion }) {
+  const root = document.documentElement;
+  const holder = document.querySelector('.room-canvas');
+  const spots = new Map([...document.querySelectorAll('.spot')].map(s => [s.dataset.spot, s]));
+  const stops = [...document.querySelectorAll('.room-intro ~ section[id]')];
   // Canvas textures draw text once, so the page fonts must be loaded first.
   await Promise.all([font(700, 40, '--display'), font(600, 40, '--body'), font('italic 400', 40, '--serif')]
     .map(f => document.fonts.load(f))).catch(() => {});
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   const small = Math.min(innerWidth, innerHeight) < 600;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.75 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
   renderer.shadowMap.enabled = true;
   holder.append(renderer.domElement);
 
@@ -346,26 +433,34 @@ export async function mountRoom(intro, { reduceMotion }) {
     box(10.06, .12, .36, C.lime, -.03, H, 0, .02), box(.1, H + .12, .36, C.lime, 5.03, 0, 0, .02));
   const trims = part(0, 0, 0, box(10.3, .07, .04, C.lime, -.15, -.07, 5.02, .01), box(.04, .07, 10.3, C.lime, 5.02, -.07, -.15, .01));
   world.add(leftWall, backWall, trims);
-  // Invisible ground that only shows shadows, so the floating cube and the room sit on something.
+  // Invisible ground that only shows shadows, so the floating cube sits on something.
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: .12 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -.52;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const machine = espressoMachine();
-  const screenTex = screenTexture();
-  const lap = laptop(screenTex);
-  machine.userData = { href: '#perjalanan', spot: 'machine', anchor: new THREE.Vector3(.3, 1.75, 0) };
-  lap.userData = { href: '#barapp', spot: 'laptop', anchor: new THREE.Vector3(0, 1.35, -.4) };
+  // Objects. nav: a click (or its hotspot) goes to that section; pokes only react.
+  const machine = espressoMachine(), lap = laptop(screenTexture()), apronObj = apron(tagTexture());
+  const notes = notebook(notesTexture()), sign = openSign(signTexture());
+  const stoolA = stool(-3.0), stoolB = stool(-1.0), seat = chair(), pot = plant(), mill = grinder();
+  // [object, section id, hotspot anchor in the object's own coordinates]
+  const nav = [[apronObj, 'tentang', [0, 1.95, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
+    [notes, 'sehari-hari', [0, .3, 0]], [lap, 'barapp', [0, 1.35, -.4]], [sign, 'kontak', [0, .62, .05]]];
+  for (const [obj, id, a] of nav) {
+    Object.assign(obj.userData, { href: '#' + id, spot: id, anchor: new THREE.Vector3(...a) });
+    spots.get(id)?.addEventListener('click', () => { obj.userData.hit = performance.now() / 1000; });
+  }
+  const pokes = new Map([[stoolA, 'spin'], [stoolB, 'spin'], [seat, 'spin'], [pot, 'wiggle'], [mill, 'wiggle']]);
+  const clickable = [...nav.map(([obj]) => obj), ...pokes.keys()];
   // [object, progress at which it starts popping in]
   const items = [
     [barCounter(), .38], [desk(), .42], [shelves(), .46], [menuBoard(menuTexture()), .48], [windowFrame(skyTexture()), .5],
-    [posters(posterLime(), posterInk()), .52], [clock(), .54], [machine, .56], [grinder(), .59], [cupsAndBags(), .61],
-    [stool(-3.0), .63], [stool(-1.0), .65], [lap, .66], [deskThings(), .68], [chair(), .7], [rugAndTable(), .72], [plant(), .74],
+    [apronObj, .51], [posters(posterLime(), posterInk()), .52], [sign, .53], [clock(), .54], [machine, .56], [mill, .59],
+    [cupsAndBags(), .61], [stoolA, .63], [stoolB, .65], [lap, .66], [deskThings(), .68], [seat, .7], [rugAndTable(), .71],
+    [notes, .73], [pot, .74],
   ];
-  for (const [obj] of items) { obj.userData.base = obj.position.y; world.add(obj); }
-  const clickable = [machine, lap];
+  for (const [obj] of items) { obj.userData.base = obj.position.y; obj.userData.rot = obj.rotation.y; world.add(obj); }
   trims.visible = false;
 
   // Steam from the cup under the group head, only once the room is built.
@@ -376,15 +471,19 @@ export async function mountRoom(intro, { reduceMotion }) {
     return s;
   });
 
-  /* ---------- Camera: isometric-ish orthographic, fitted to the room ---------- */
+  /* ---------- Camera: orthographic, its state glides between shots ---------- */
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);
-  const target = new THREE.Vector3(-.15, 2.6, -.15);
-  camera.position.copy(target).add(new THREE.Vector3(1, .86, 1).normalize().multiplyScalar(60));
-  camera.lookAt(target);
-  camera.updateMatrixWorld();
+  const isoCam = new THREE.OrthographicCamera();
+  const isoTarget = new THREE.Vector3(-.15, 2.6, -.15);
+  isoCam.position.copy(isoTarget).addScaledVector(ISO_DIR, 60);
+  isoCam.lookAt(isoTarget);
+  isoCam.updateMatrixWorld();
   const corners = [];
   for (const x of [-5.3, 5]) for (const y of [-.5, H + .1]) for (const z of [-5.3, 5]) corners.push(new THREE.Vector3(x, y, z));
+  let layout;
+  const cam = {};
 
+  // Overview framing (whole room) and where close-ups sit on screen, for the current canvas size.
   function fit() {
     const { width, height } = holder.getBoundingClientRect();
     if (!width || !height) return;
@@ -392,69 +491,118 @@ export async function mountRoom(intro, { reduceMotion }) {
     const aspect = width / height;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const c of corners) {
-      const v = c.clone().applyMatrix4(camera.matrixWorldInverse);
+      const v = c.clone().applyMatrix4(isoCam.matrixWorldInverse);
       minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y);
     }
-    // Wide screens: the room fills a zone on the right (38% → 96%) and the intro text sits left of it.
-    // Narrower ones: the room sits on top and the text below. style.css switches at the same 6/5 ratio.
+    // Wide screens: the room sits right of the intro text and the panels (38% → 96%).
+    // Narrower ones: the room sits on top, text and panels below. style.css switches at the same 6/5 ratio.
     const wide = aspect > 1.2;
-    const topBand = wide ? .09 : .1, bottomBand = wide ? .06 : .34;
-    const avail = 1 - topBand - bottomBand;
+    const topBand = wide ? .09 : .1, bottomBand = wide ? .06 : .34, avail = 1 - topBand - bottomBand;
     const T = Math.max((maxY - minY) / avail, (maxX - minX) / aspect / (wide ? .58 : .94)) * 1.04;
-    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-    const xAt = wide ? .67 : .5;
-    camera.left = cx - xAt * T * aspect;
-    camera.right = camera.left + T * aspect;
-    camera.top = cy + (topBand + avail / 2) * T;
-    camera.bottom = camera.top - T;
+    const c = new THREE.Vector3((minX + maxX) / 2, (minY + maxY) / 2, -60).applyMatrix4(isoCam.matrixWorld);
+    layout = {
+      width, height, aspect, wide,
+      // Close-ups: wide screens frame the object right of the panels (45% → 95%), tall ones above them.
+      ax: wide ? .7 : .5, ay: wide ? .5 : .28, zoneW: wide ? .5 : .9, zoneH: wide ? .8 : .38,
+      overview: { x: c.x, y: c.y, z: c.z, logT: Math.log(T), az: 45, el: Math.asin(ISO_DIR.y) / DEG, ax: wide ? .67 : .5, ay: topBand + avail / 2 },
+    };
+  }
+  function shotFor(id) {
+    const s = SHOTS[id];
+    if (!s) return layout.overview;
+    const T = Math.max(2 * s.r / layout.zoneH, 2 * s.r / (layout.zoneW * layout.aspect));
+    return { x: s.target[0], y: s.target[1], z: s.target[2], logT: Math.log(T), az: s.az, el: s.el, ax: layout.ax, ay: layout.ay };
+  }
+  // The section whose top has passed the line. Lower on phones, where the room shows in the gaps between
+  // panels. Once the last panel has mostly scrolled away, the camera pulls back for the outro.
+  function activeStop() {
+    const line = innerHeight * (layout.wide ? .55 : 1.1);
+    let id = 'overview';
+    for (const s of stops) if (s.getBoundingClientRect().top < line) id = s.id;
+    if (stops.length && stops[stops.length - 1].getBoundingClientRect().bottom < innerHeight * .4) id = 'overview';
+    return id;
+  }
+  const dir = new THREE.Vector3();
+  function applyCamera() {
+    const az = clamp(cam.az + dragAz + shownLook.x * 4, 6, 84) * DEG; // past 0 or 90 you would see the backs of the walls
+    const el = clamp(cam.el - shownLook.y * 3, 8, 75) * DEG;
+    dir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+    camera.position.set(cam.x, cam.y, cam.z).addScaledVector(dir, 60);
+    camera.lookAt(cam.x, cam.y, cam.z);
+    const T = Math.exp(cam.logT), W = T * layout.aspect;
+    camera.left = -cam.ax * W; camera.right = (1 - cam.ax) * W;
+    camera.top = cam.ay * T; camera.bottom = (cam.ay - 1) * T;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
   }
 
-  /* ---------- Pointer: parallax, hover lift, clicks ---------- */
+  /* ---------- Pointer: hover, click, poke, drag to turn the room, parallax ---------- */
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const look = { x: 0, y: 0 }, shownLook = { x: 0, y: 0 };
-  let hovered = null, built = false;
+  let hovered = null, built = false, dragAz = 0, drag = null, dragged = false, dirty = true;
 
   function pick(e) {
     const r = holder.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(clickable, true)[0];
-    if (!hit) return null;
-    let o = hit.object;
+    // Hit-test the whole room so a counter in front of a stool blocks the stool.
+    let o = ray.intersectObject(world, true)[0]?.object;
     while (o && !clickable.includes(o)) o = o.parent;
-    return o;
+    return o ?? null;
   }
   function setHover(obj) {
     if (hovered === obj) return;
     hovered = obj;
-    holder.style.cursor = obj ? 'pointer' : '';
-    spots.forEach(s => s.classList.toggle('is-hot', !!obj && s.dataset.spot === obj.userData.spot));
+    holder.classList.toggle('is-hover', !!obj);
+    for (const [id, s] of spots) s.classList.toggle('is-hot', !!obj && obj.userData.spot === id);
   }
+  holder.addEventListener('pointerdown', (e) => {
+    if (built && e.button === 0) { drag = { x: e.clientX, az: dragAz, id: e.pointerId }; dragged = false; }
+  });
   holder.addEventListener('pointermove', (e) => {
-    const r = holder.getBoundingClientRect();
+    if (drag && !e.buttons) endDrag(); // released outside the canvas before the drag took the pointer
+    if (drag) {
+      const dx = e.clientX - drag.x;
+      if (!dragged && Math.abs(dx) > 6) {
+        dragged = true;
+        holder.setPointerCapture(drag.id);
+        holder.classList.add('is-dragging');
+        setHover(null);
+      }
+      // Raising az moves the camera left, so the room turns the way the pointer drags it.
+      if (dragged) { dragAz = clamp(drag.az + dx * .12, 6 - cam.az, 84 - cam.az); dirty = true; return; }
+    }
     if (fine.matches && !reduceMotion.matches) {
-      look.x = (e.clientX - r.left) / r.width - .5;
-      look.y = (e.clientY - r.top) / r.height - .5;
+      look.x = e.clientX / layout.width - .5;
+      look.y = e.clientY / layout.height - .5;
     }
     setHover(built ? pick(e) : null);
   });
+  const endDrag = () => { drag = null; holder.classList.remove('is-dragging'); };
+  holder.addEventListener('pointerup', endDrag);
+  holder.addEventListener('pointercancel', () => { endDrag(); dragged = false; }); // a vertical swipe became a scroll
   holder.addEventListener('pointerleave', () => { look.x = look.y = 0; setHover(null); });
   holder.addEventListener('click', (e) => {
+    if (dragged) { dragged = false; return; }
     const obj = built && pick(e);
-    if (obj) document.querySelector(obj.userData.href)?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    if (!obj) return;
+    obj.userData.hit = performance.now() / 1000;
+    if (obj.userData.href) document.querySelector(obj.userData.href)?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' });
   });
 
-  /* ---------- Choreography: one function of scroll progress p ---------- */
-  const v = new THREE.Vector3();
-  function update(p, time) {
+  /* ---------- Per frame: build progress p, object reactions, camera. Returns whether anything moved. ---------- */
+  let lastP = -1, snap = true, steamShot = false, shot = 'overview';
+  function update(p, t, dt) {
     const still = reduceMotion.matches;
+    let moving = p !== lastP;
+    lastP = p;
     // 0 – .32: the cube turns and flattens into the floor slab; .27 – .4: walls rise;
     // .38 – .81: furniture pops in (items list); past .8 the room counts as built (title, hotspots, steam).
     const morph = easeOut(span(p, .12, .32));
-    const bob = still ? 0 : Math.sin(time * 1.6) * .12 * (1 - morph);
+    const bob = still ? 0 : Math.sin(t * 1.6) * .12 * (1 - morph);
+    if (bob) moving = true;
     slab.scale.set(lerp(2.2, 10.3, morph), lerp(2.2, .5, morph), lerp(2.2, 10.3, morph));
     slab.position.set(lerp(0, -.15, morph), lerp(3.9, 0, morph) + bob, lerp(0, -.15, morph));
     slab.rotation.y = -Math.PI * 1.5 * (1 - easeOut(span(p, 0, .32)));
@@ -467,61 +615,97 @@ export async function mountRoom(intro, { reduceMotion }) {
       wall.visible = s > .002;
       wall.scale.y = Math.max(s, .002);
     }
+    // Pop-in scale, hover lift, and the reaction to a click: nav objects squash, pokes spin or wiggle.
     for (const [obj, a] of items) {
-      const s = easeBack(span(p, a, a + .07));
-      obj.visible = s > .002;
-      obj.scale.setScalar(Math.max(s, .002));
-      const lift = obj === hovered ? .16 : 0;
-      obj.position.y += (obj.userData.base + lift - obj.position.y) * .2;
+      const d = obj.userData, grow = easeBack(span(p, a, a + .07)), s = Math.max(grow, .002);
+      const since = t - (d.hit ?? -9), live = !still && since < 1.2, kind = pokes.get(obj);
+      const squash = live && !kind ? .16 * Math.sin(since * 16) * Math.exp(-since * 5) : 0;
+      obj.visible = grow > .002;
+      obj.scale.set(s * (1 - squash / 2), s * (1 + squash), s * (1 - squash / 2));
+      obj.rotation.y = d.rot + (live && kind === 'spin' ? Math.PI * 2 * easeOut(Math.min(1, since / .9)) : 0);
+      obj.rotation.z = live && kind === 'wiggle' ? Math.sin(since * 24) * .14 * Math.exp(-since * 4) : 0;
+      const y = d.base + (obj === hovered ? .16 : 0);
+      if (live || Math.abs(y - obj.position.y) > .001) moving = true;
+      obj.position.y += (y - obj.position.y) * (still ? 1 : .2);
     }
     built = p > .8;
-    intro.classList.toggle('is-built', built);
+    root.classList.toggle('is-built', built);
     if (!built) setHover(null);
+    shot = built ? activeStop() : 'overview';
 
+    const puff = built && !still;
+    steamShot = puff && (shot === 'overview' || shot === 'perjalanan'); // the machine is in frame
     steam.forEach((s) => {
-      const t = (time * .45 + s.userData.phase) % 1;
-      s.position.set(.8, .32 + t * .9, -.32 + Math.sin((t + s.userData.phase) * 6) * .05);
-      s.scale.setScalar(.6 + t * 1.2);
-      s.material.opacity = built && !still ? Math.sin(t * Math.PI) * .55 : 0;
+      const u = (t * .45 + s.userData.phase) % 1;
+      s.position.set(.8, .32 + u * .9, -.32 + Math.sin((u + s.userData.phase) * 6) * .05);
+      s.scale.setScalar(.6 + u * 1.2);
+      s.material.opacity = puff ? Math.sin(u * Math.PI) * .55 : 0;
     });
 
-    shownLook.x += (look.x - shownLook.x) * .08;
-    shownLook.y += (look.y - shownLook.y) * .08;
-    world.rotation.y = shownLook.x * .12;
-    world.rotation.x = shownLook.y * .04;
+    // Camera: glide toward the shot of the section on screen (a cut with reduced motion).
+    const goal = shotFor(shot);
+    const k = still || snap ? 1 : 1 - Math.exp(-dt * 2.6);
+    snap = false;
+    for (const key of KEYS) {
+      // Snap once the rest is under a pixel, so the loop stops rendering instead of creeping for seconds.
+      const diff = goal[key] - (cam[key] ?? goal[key]), eps = key === 'az' || key === 'el' ? .02 : 1e-3;
+      if (Math.abs(diff) > eps) moving = true;
+      cam[key] = Math.abs(diff) > eps ? cam[key] + diff * k : goal[key];
+    }
+    if (!drag && dragAz) { // let go: the room turns back
+      dragAz = still || Math.abs(dragAz) < .02 ? 0 : dragAz * Math.exp(-dt * 3);
+      moving = true;
+    }
+    const lx = look.x - shownLook.x, ly = look.y - shownLook.y;
+    if (Math.abs(lx) + Math.abs(ly) > 1e-4) {
+      shownLook.x += lx * .08;
+      shownLook.y += ly * .08;
+      moving = true;
+    }
+    return moving;
   }
 
-  // Keep the HTML hotspots glued to their objects on screen.
+  // Keep the HTML hotspots glued to their objects. In a close-up only the spots inside the framed zone
+  // show; the others would sit under the panels or cut off at the edges.
+  const v = new THREE.Vector3();
   function placeSpots() {
-    const { width, height } = holder.getBoundingClientRect();
-    for (const obj of clickable) {
-      const spot = spots.find(s => s.dataset.spot === obj.userData.spot);
+    const { width, height, ax, ay, zoneW, zoneH } = layout;
+    for (const [obj, id] of nav) {
+      const spot = spots.get(id);
       if (!spot) continue;
       v.copy(obj.userData.anchor);
       obj.localToWorld(v);
       v.project(camera);
-      spot.style.transform = `translate(${((v.x + 1) / 2 * width).toFixed(1)}px, ${((1 - v.y) / 2 * height).toFixed(1)}px)`;
+      const x = (v.x + 1) / 2 * width, y = (1 - v.y) / 2 * height;
+      const inFrame = shot === 'overview'
+        ? x > 10 && y > 10 && x < width - 10 && y < height - 10
+        : Math.abs(x / width - ax) < zoneW / 2 && Math.abs(y / height - ay) < zoneH / 2;
+      spot.classList.toggle('is-off', !obj.visible || !inFrame);
+      spot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
   }
 
-  let visible = true, frame = 0;
-  function tick() {
-    frame = 0;
+  // The loop always runs, but only renders when something moved (the steam at ~25fps while it is in frame).
+  let last = performance.now() / 1000, lastFrame = 0;
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const t = now / 1000, dt = Math.min(.1, t - last);
+    last = t;
+    if (!layout || document.body.classList.contains('menu-open')) return; // no size yet, or the menu covers the screen
     const p = parseFloat(intro.style.getPropertyValue('--p')) || 0;
-    update(p, performance.now() / 1000);
+    const moving = update(p, t, dt);
+    const steamDue = steamShot && t - lastFrame > .04;
+    if (!moving && !steamDue && !dirty) return;
+    dirty = false;
+    lastFrame = t;
     world.updateMatrixWorld();
+    applyCamera();
     placeSpots();
     renderer.render(scene, camera);
-    if (visible) frame = requestAnimationFrame(tick);
   }
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible && !frame) frame = requestAnimationFrame(tick);
-  }).observe(holder);
-  new ResizeObserver(() => { fit(); if (!frame) tick(); }).observe(holder);
-
+  new ResizeObserver(() => { fit(); dirty = true; }).observe(holder);
   fit();
-  tick();
+  requestAnimationFrame(tick);
   holder.classList.add('is-ready');
-  intro.classList.add('has-3d');
+  root.classList.add('has-3d');
 }

@@ -51,10 +51,10 @@
     intro.style.setProperty('--p', p.toFixed(4));
   }
   if (intro) {
-    // No WebGL or the CDN is down: .no-3d turns the intro back into a plain title screen.
-    import('./room.js?v=1')
-      .then(m => m.mountRoom(intro, { reduceMotion }))
-      .catch(() => intro.classList.add('no-3d'));
+    // No WebGL or the CDN is down: .no-3d turns the page back into a title screen and stacked sections.
+    import('./room.js?v=2')
+      .then(m => m.mountRoom({ intro, reduceMotion }))
+      .catch(() => document.documentElement.classList.add('no-3d'));
   }
 
   /* ---------- 3D tilt: photos and cards lean toward the pointer (mouse only) ---------- */

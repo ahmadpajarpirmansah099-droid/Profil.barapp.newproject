@@ -88,9 +88,12 @@ function pushOut(a, b) {
 }
 // Pushes footprints {x, z, r} apart, out of the obstacles and onto the island, in place. The held one
 // (an index, or -1) stays where the pointer put it and shoves the others; if they are stuck, it stops short.
+// The room's floor is a step up from the grass: a footprint centred on the grass stays clear of it (it cannot be
+// shoved up, and one let go across the edge slides off), except the held one, which is lifted over it.
 export function settle(items, held, obstacles = OBSTACLES, bounds = ISLAND) {
-  const place = a => {
+  const place = (a, i) => {
     for (const o of obstacles) pushOut(a, o);
+    if (i !== held && groundY(a.x, a.z) < 0) pushOut(a, SLAB);
     a.x = clamp(a.x, bounds.x0 + a.r, bounds.x1 - a.r);
     a.z = clamp(a.z, bounds.z0 + a.r, bounds.z1 - a.r);
   };
@@ -112,7 +115,7 @@ export function settle(items, held, obstacles = OBSTACLES, bounds = ISLAND) {
     const [nx, nz] = apart(b, h); // stuck: back off
     h.x += nx * d; h.z += nz * d;
   });
-  place(h);
+  place(h, held);
 }
 
 // Moves the held item toward (x, z), shoving the others (see settle), in steps of at most STEP with a settle

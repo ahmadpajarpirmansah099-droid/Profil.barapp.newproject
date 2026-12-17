@@ -116,6 +116,26 @@ test('the room floor sits above the grass', () => {
   assert.equal(groundY(-6, 0), GRASS_Y);
 });
 
+test('a stool let go across the edge of the floor rests on the level under its centre', () => {
+  const off = [{ x: SLAB.x1 + .2, z: 0, r: .48 }], on = [{ x: SLAB.x1 - .2, z: 0, r: .48 }];
+  settle(off, -1);
+  settle(on, -1);
+  assert.ok(off[0].x >= SLAB.x1 + .48 - 1e-9, `the one over the grass ended at x ${off[0].x}`);
+  assert.equal(on[0].x, SLAB.x1 - .2); // over the floor: it may hang over the edge
+});
+
+test('a pot shoved toward the floor from the grass stops at its edge', () => {
+  const pot = { x: 5.6, z: 0, r: .36 }, stool = { x: 6.5, z: 0, r: .48 };
+  carryTo([pot, stool], 1, 4.5, 0);
+  assert.ok(pot.x >= SLAB.x1 + pot.r - 1e-3, `pot ended at x ${pot.x.toFixed(2)}`);
+});
+
+test('a stool can still be carried from the grass up onto the floor', () => {
+  const items = [{ x: 6.5, z: 0, r: .48 }];
+  carryTo(items, 0, 3, 0);
+  assert.ok(near(items[0].x, 3), `ended at x ${items[0].x}`);
+});
+
 test('touch needs a hold; a swipe stays a scroll', () => {
   assert.equal(pressMode({ touch: false, ms: 50, dist: 7 }), 'carry');
   assert.equal(pressMode({ touch: false, ms: 900, dist: 3 }), 'wait');

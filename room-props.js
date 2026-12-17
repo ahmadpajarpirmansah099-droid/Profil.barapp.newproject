@@ -96,7 +96,7 @@ export function menuBoard(tex) {
 // Frame and a faint glass pane in the wall's window hole; the glass casts no shadow, so the sun comes through.
 export function windowFrame() {
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2),
-    new THREE.MeshStandardMaterial({ color: 0xe9f7bf, transparent: true, opacity: .12, roughness: .05 }));
+    new THREE.MeshStandardMaterial({ color: 0xe9f7bf, transparent: true, opacity: .12, roughness: .05, side: THREE.DoubleSide }));
   glass.position.set(-1.6, 4.1, -5.02);
   const g = part(0, 0, 0, glass);
   const bar = (w, h, x, yc) => box(w, h, .12, C.ink, x, yc - h / 2, -4.93, .02);

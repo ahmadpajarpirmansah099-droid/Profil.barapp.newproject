@@ -52,3 +52,6 @@ export function overlap(a, b) {
   if (a.x > b.x0 && a.x < b.x1 && a.z > b.z0 && a.z < b.z1) return a.r + Math.min(a.x - b.x0, b.x1 - a.x, a.z - b.z0, b.z1 - a.z);
   return a.r - Math.hypot(a.x - clamp(a.x, b.x0, b.x1), a.z - clamp(a.z, b.z0, b.z1));
 }
+
+// The same angle as `to` (degrees, modulo 360) that is closest to `from`; a tie goes to from - 180.
+export const turnToward = (from, to) => from + ((((to - from) % 360) + 540) % 360) - 180;

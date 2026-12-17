@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { clamp, span, easeOut, easeBack } from '../room-logic.js';
 import { OPEN, OPEN_END, BUILT_AT, DROP, DROP_FROM, dropWindow, dropHeight } from '../room-logic.js';
 import { ISLAND, MOVABLES, OBSTACLES, overlap } from '../room-logic.js';
+import { turnToward } from '../room-logic.js';
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 test('helpers keep their old shapes', () => {
@@ -51,4 +52,12 @@ test('everything movable starts on the island, clear of everything else', () => 
     OBSTACLES.forEach((o, i) => assert.ok(overlap(m, o) <= 0, `${name} hits obstacle ${i}`));
   }
   list.forEach(([a, m], i) => list.slice(i + 1).forEach(([b, n]) => assert.ok(overlap(m, n) <= 0, `${a} hits ${b}`)));
+});
+
+test('turnToward goes the short way round', () => {
+  assert.equal(turnToward(350, 10), 370);
+  assert.equal(turnToward(10, 350), -10);
+  assert.equal(turnToward(765, 30), 750);
+  assert.equal(turnToward(45, 45), 45);
+  assert.equal(turnToward(0, 180), -180);
 });

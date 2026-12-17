@@ -5,7 +5,7 @@
 // react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
 import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight,
-  GRASS_Y, MOVABLES, PATH } from './room-logic.js?v=1';
+  GRASS_Y, MOVABLES, PATH, turnToward } from './room-logic.js?v=1';
 import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
 import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
   desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc,
@@ -117,7 +117,7 @@ export async function mountRoom({ reduceMotion }) {
   const machine = espressoMachine(), lap = laptop(screenTexture()), apronObj = apron(tagTexture());
   const notes = notebook(notesTexture()), sign = openSign(signTexture());
   const stoolA = stool(-3.0), stoolB = stool(-1.0), seat = chair(), pot = plant(), mill = grinder();
-  const menuTex = menuTexture();
+  const menuTex = menuTexture(), win = windowFrame();
   // Everything a visitor can carry around, by its MOVABLES name, standing where MOVABLES says.
   const movable = { stoolA, stoolB, chair: seat, plant: pot, bench: bench(), bike: bike(),
     potA: flowerPot(), potB: flowerPot(), potC: flowerPot(), aBoard: aBoard(menuTex) };
@@ -136,7 +136,7 @@ export async function mountRoom({ reduceMotion }) {
   const clockObj = clock();
   // [object, how it arrives], in the order they arrive: 'drop' falls from above, 'grow' scales up in place.
   const items = [
-    barCounter(), desk(), shelves(), menuBoard(menuTex), windowFrame(), apronObj,
+    barCounter(), desk(), shelves(), menuBoard(menuTex), win, apronObj,
     posters(posterLime(), posterInk()), sign, clockObj, machine, mill, cupsAndBags(), lamps, stoolA, stoolB, lap,
     deskThings(), seat, rugAndTable(), notes, pot,
   ].map(obj => [obj, 'drop']);
@@ -203,15 +203,16 @@ export async function mountRoom({ reduceMotion }) {
       width, height, aspect, wide,
       // Close-ups: wide screens frame the object right of the panels (45% → 95%), tall ones above them.
       ax: wide ? .7 : .5, ay: wide ? .5 : .28, zoneW: wide ? .5 : .9, zoneH: wide ? .8 : .38,
-      overview: { x: c.x, y: c.y, z: c.z, logT: Math.log(T), az: 45, el: Math.asin(ISO_DIR.y) / DEG, ax: wide ? .67 : .5, ay: topBand + avail / 2 },
+      overview: { x: c.x, y: c.y, z: c.z, logT: Math.log(T), el: Math.asin(ISO_DIR.y) / DEG, ax: wide ? .67 : .5, ay: topBand + avail / 2 },
     };
     // The closed cube gets its own, much closer framing, in the spot where the room will appear.
     const Tc = Math.max(2 * 2.6 / (avail * .8), 2 * 2.6 / ((wide ? .5 : .9) * aspect));
     layout.closed = { ...layout.overview, x: 0, y: 2.8, z: 0, logT: Math.log(Tc) };
   }
+  // A section's close-up, or else the overview (or the closed cube) at the angle the visitor last turned it to.
   function shotFor(id) {
     const s = SHOTS[id];
-    if (!s) return id === 'closed' ? layout.closed : layout.overview;
+    if (!s) return { ...(id === 'closed' ? layout.closed : layout.overview), az: userAz };
     const T = Math.max(2 * s.r / layout.zoneH, 2 * s.r / (layout.zoneW * layout.aspect));
     return { x: s.target[0], y: s.target[1], z: s.target[2], logT: Math.log(T), az: s.az, el: s.el, ax: layout.ax, ay: layout.ay };
   }
@@ -226,7 +227,7 @@ export async function mountRoom({ reduceMotion }) {
   }
   const dir = new THREE.Vector3(), axis = new THREE.Vector3();
   function applyCamera() {
-    const az = clamp(cam.az + dragAz + shownLook.x * 4, 6, 84) * DEG; // past 0 or 90 you would see the backs of the walls
+    const az = (cam.az + shownLook.x * 4) * DEG; // any angle: the room turns all the way round
     const el = clamp(cam.el - shownLook.y * 3, 8, 75) * DEG;
     dir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
     camera.position.set(cam.x, cam.y, cam.z).addScaledVector(dir, 60);
@@ -248,7 +249,8 @@ export async function mountRoom({ reduceMotion }) {
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const look = { x: 0, y: 0 }, shownLook = { x: 0, y: 0 };
-  let hovered = null, built = false, dragAz = 0, drag = null, dragged = false, dirty = true;
+  let hovered = null, built = false, drag = null, dragged = false, dirty = true;
+  let userAz = 45, spin = 0; // userAz: the overview angle the visitor turned to; spin: coasting speed after a drag (deg/s)
   let cubeHover = false, openAt = null; // openAt: when the cube was clicked (seconds), null while closed
 
   function aim(e) {
@@ -277,7 +279,7 @@ export async function mountRoom({ reduceMotion }) {
     dirty = true;
   }
   holder.addEventListener('pointerdown', (e) => {
-    if (built && e.button === 0) { drag = { x: e.clientX, az: dragAz, id: e.pointerId }; dragged = false; }
+    if (built && e.button === 0) { drag = { x: e.clientX, id: e.pointerId, trail: [] }; dragged = false; spin = 0; }
   });
   holder.addEventListener('pointermove', (e) => {
     if (drag && !e.buttons) endDrag(); // released outside the canvas before the drag took the pointer
@@ -290,7 +292,14 @@ export async function mountRoom({ reduceMotion }) {
         setHover(null);
       }
       // Raising az moves the camera left, so the room turns the way the pointer drags it.
-      if (dragged) { dragAz = clamp(drag.az + dx * .12, 6 - cam.az, 84 - cam.az); dirty = true; return; }
+      if (dragged) {
+        cam.az += dx * .35;
+        drag.x = e.clientX;
+        drag.trail.push([e.timeStamp, cam.az]); // the last ~80 ms, for the speed it is let go at
+        while (e.timeStamp - drag.trail[0][0] > 80) drag.trail.shift();
+        dirty = true;
+        return;
+      }
     }
     if (fine.matches && !reduceMotion.matches) {
       look.x = e.clientX / layout.width - .5;
@@ -299,7 +308,14 @@ export async function mountRoom({ reduceMotion }) {
     if (built) setHover(pick(e));
     else setCubeHover(openAt === null && pickCube(e));
   });
-  const endDrag = () => { drag = null; holder.classList.remove('is-dragging'); };
+  const endDrag = (e) => {
+    if (e?.type === 'pointerup' && drag && dragged && !reduceMotion.matches) { // a flick keeps the room turning a little
+      const [t0, az0] = drag.trail.find(([t]) => e.timeStamp - t <= 80) ?? [];
+      spin = t0 !== undefined && e.timeStamp > t0 ? (cam.az - az0) / (e.timeStamp - t0) * 1000 : 0;
+    }
+    drag = null;
+    holder.classList.remove('is-dragging');
+  };
   holder.addEventListener('pointerup', endDrag);
   holder.addEventListener('pointercancel', () => { endDrag(); dragged = false; }); // a vertical swipe became a scroll
   holder.addEventListener('pointerleave', () => { look.x = look.y = 0; setHover(null); setCubeHover(false); });
@@ -439,19 +455,26 @@ export async function mountRoom({ reduceMotion }) {
       m.material.opacity = .6 * (1 - a);
     }
 
-    // Camera: glide toward the shot of the section on screen (a cut with reduced motion).
+    // Turning: a drag that was let go coasts to a stop. The overview stays at whatever angle it was turned
+    // to; a close-up glides back to its own angle, so turning there is only a peek.
+    const turning = !!drag && dragged;
+    if (!drag && spin) {
+      cam.az += spin * dt;
+      spin = Math.abs(spin) < 2 ? 0 : spin * Math.exp(-dt * 4);
+      moving = true;
+    }
+    if (shot === 'overview' && (turning || spin)) userAz = cam.az;
+    // Camera: glide toward the shot of the section on screen (a cut with reduced motion), the short way round.
     const goal = shotFor(shot);
+    goal.az = turnToward(cam.az ?? goal.az, goal.az);
     const k = still || snap ? 1 : 1 - Math.exp(-dt * 2.6);
     snap = false;
     for (const key of KEYS) {
+      if (key === 'az' && turning) continue; // the pointer has the room
       // Snap once the rest is under a pixel, so the loop stops rendering instead of creeping for seconds.
       const diff = goal[key] - (cam[key] ?? goal[key]), eps = key === 'az' || key === 'el' ? .02 : 1e-3;
       if (Math.abs(diff) > eps) moving = true;
       cam[key] = Math.abs(diff) > eps ? cam[key] + diff * k : goal[key];
-    }
-    if (!drag && dragAz) { // let go: the room turns back
-      dragAz = still || Math.abs(dragAz) < .02 ? 0 : dragAz * Math.exp(-dt * 3);
-      moving = true;
     }
     const lx = look.x - shownLook.x, ly = look.y - shownLook.y;
     if (Math.abs(lx) + Math.abs(ly) > 1e-4) {
@@ -463,21 +486,27 @@ export async function mountRoom({ reduceMotion }) {
   }
 
   // Keep the HTML hotspots glued to their objects. In a close-up only the spots inside the framed zone
-  // show; the others would sit under the panels or cut off at the edges.
-  const v = new THREE.Vector3();
+  // show; the others would sit under the panels or cut off at the edges. With the room turned round,
+  // a spot whose object is behind a wall hides too. The window's glass counts as wall: from outside, the
+  // BUKA sign's spot would float over the tree.
+  const v = new THREE.Vector3(), wallRay = new THREE.Raycaster(), occluders = [leftWall, backWall, win];
+  wallRay.far = 60 - .05;
   function placeSpots() {
     const { width, height, ax, ay, zoneW, zoneH } = layout;
+    wallRay.ray.direction.copy(dir).negate(); // from the camera's side toward the room
     for (const [obj, id] of nav) {
       const spot = spots.get(id);
       if (!spot) continue;
       v.copy(obj.userData.anchor);
       obj.localToWorld(v);
+      wallRay.ray.origin.copy(v).addScaledVector(dir, 60);
+      const behind = wallRay.intersectObjects(occluders, true).length > 0;
       v.project(camera);
       const x = (v.x + 1) / 2 * width, y = (1 - v.y) / 2 * height;
       const inFrame = shot === 'overview'
         ? x > 10 && y > 10 && x < width - 10 && y < height - 10
         : Math.abs(x / width - ax) < zoneW / 2 && Math.abs(y / height - ay) < zoneH / 2;
-      spot.classList.toggle('is-off', !obj.visible || !inFrame);
+      spot.classList.toggle('is-off', !obj.visible || !inFrame || behind);
       spot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
   }

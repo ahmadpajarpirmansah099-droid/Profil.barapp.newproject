@@ -143,3 +143,47 @@ test('carryTo goes all the way when nothing is in the way', () => {
   carryTo(items, 0, 3, 3.5);
   assert.ok(near(items[0].x, 3) && near(items[0].z, 3.5), `ended at ${items[0].x}, ${items[0].z}`);
 });
+
+test('pushing the plant up the island edge does not stack the two stools behind it', () => {
+  // room.js lists the stools before the plant, so the held plant comes after the pair it squeezes
+  const stoolA = { x: 7.72, z: 6.76, r: .48 }, stoolB = { x: 7.72, z: 7.72, r: .48 }, plant = { x: 7.45, z: 5.6, r: .55 };
+  const items = [stoolA, stoolB, plant];
+  for (let k = 1; k <= 20; k++) carryTo(items, 2, 7.45, 5.6 + k * .05);
+  assert.ok(tight(stoolA, stoolB), `stools overlap ${overlap(stoolA, stoolB).toFixed(3)}`);
+  assert.ok(tight(plant, stoolA));
+});
+
+test('a bench shoved along the back of the house never goes into the wall or the tree', () => {
+  const bench = { x: -3.6, z: -6.25, r: .95 }, pot = { x: -5.0, z: -6.25, r: .36 };
+  let worst = 0;
+  for (let k = 1; k <= 30; k++) {
+    carryTo([bench, pot], 1, -5.0 + k * .1, -6.25);
+    worst = Math.max(worst, ...OBSTACLES.map(o => overlap(bench, o)));
+  }
+  assert.ok(worst <= 1e-3, `bench went ${worst.toFixed(3)} into something fixed`);
+});
+
+test('a stool carried into the gap between the tree and the island edge stays out of the trunk', () => {
+  const stool = { x: -.5, z: -7.72, r: .48 }; // the gap between the trunk and the edge is .75, the stool .96
+  carryTo([stool], 0, -4, -7.72);
+  assert.ok(stool.x > -2.2, `ended at x ${stool.x.toFixed(2)}, past the trunk`);
+  OBSTACLES.forEach(o => assert.ok(tight(stool, o)));
+});
+
+// How much work carryTo does, counted as reads of the island's bounds (settle reads them for every footprint it places).
+function cost(items, x, z) {
+  let reads = 0;
+  const bounds = new Proxy(ISLAND, { get: (o, k) => { reads++; return o[k]; } });
+  carryTo(items, 0, x, z, OBSTACLES, bounds);
+  return reads;
+}
+
+test('a pointer far past the island edge costs no more than one at the edge', () => {
+  const far = cost([{ x: 7, z: -3, r: .48 }], 400, -3), edge = cost([{ x: 7, z: -3, r: .48 }], 7.72, -3);
+  assert.ok(far <= edge, `far: ${far} reads, edge: ${edge}`);
+});
+
+test('a carry blocked by the bar counter stops trying, however deep the pointer goes', () => {
+  const deep = cost([{ x: -2.67, z: -1, r: .48 }], -8, -1), shallow = cost([{ x: -2.67, z: -1, r: .48 }], -3.1, -1);
+  assert.ok(deep <= shallow, `deep: ${deep} reads, shallow: ${shallow}`);
+});

@@ -118,13 +118,24 @@ export function settle(items, held, obstacles = OBSTACLES, bounds = ISLAND) {
 // Moves the held item toward (x, z), shoving the others (see settle), in steps of at most STEP with a settle
 // after each. settle pushes a footprint out through the nearest side, so one long jump could land it past the
 // middle of a wall and out the far side; STEP stays below the shallowest such depth (pot .36 + door leaf .1).
+// settle alone can still leave a shoved item inside a pinned neighbour, or wedged between two fixed things,
+// so a step that makes any overlap deeper than before is undone and the held item stops short there.
 export const STEP = .2;
+const deepest = (items, obstacles) => items.reduce((m, a, i) =>
+  Math.max(m, ...obstacles.map(o => overlap(a, o)), ...items.slice(i + 1).map(b => overlap(a, b))), 0);
 export function carryTo(items, held, x, z, obstacles = OBSTACLES, bounds = ISLAND) {
   const h = items[held];
+  x = clamp(x, bounds.x0 + h.r, bounds.x1 - h.r); // a pointer past the edge holds it at the edge, at no extra cost
+  z = clamp(z, bounds.z0 + h.r, bounds.z1 - h.r);
+  let allowed = Math.max(deepest(items, obstacles), 1e-3);
   for (let n = Math.ceil(Math.hypot(x - h.x, z - h.z) / STEP); n > 0; n--) {
-    const dx = x - h.x, dz = z - h.z, k = Math.min(1, STEP / (Math.hypot(dx, dz) || 1));
+    const was = items.map(a => [a.x, a.z]), dx = x - h.x, dz = z - h.z, k = Math.min(1, STEP / (Math.hypot(dx, dz) || 1));
     h.x += dx * k;
     h.z += dz * k;
     settle(items, held, obstacles, bounds);
+    const now = deepest(items, obstacles);
+    if (now > allowed) { items.forEach((a, i) => { [a.x, a.z] = was[i]; }); return; } // wedged: stop short
+    if (Math.hypot(h.x - was[held][0], h.z - was[held][1]) < 1e-4) return;          // blocked: more steps change nothing
+    allowed = Math.max(now, 1e-3);
   }
 }

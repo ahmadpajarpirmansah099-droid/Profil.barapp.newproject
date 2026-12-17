@@ -5,7 +5,7 @@
 // react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
 import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight,
-  GRASS_Y, MOVABLES, PATH, turnToward } from './room-logic.js?v=1';
+  GRASS_Y, MOVABLES, PATH, turnToward, groundY, carryTo, pressMode, HOLD_MS } from './room-logic.js?v=1';
 import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
 import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
   desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc,
@@ -121,7 +121,12 @@ export async function mountRoom({ reduceMotion }) {
   // Everything a visitor can carry around, by its MOVABLES name, standing where MOVABLES says.
   const movable = { stoolA, stoolB, chair: seat, plant: pot, bench: bench(), bike: bike(),
     potA: flowerPot(), potB: flowerPot(), potC: flowerPot(), aBoard: aBoard(menuTex) };
-  for (const [name, obj] of Object.entries(movable)) obj.position.set(MOVABLES[name].x, obj.position.y, MOVABLES[name].z);
+  for (const [name, obj] of Object.entries(movable)) {
+    const { x, z, r } = MOVABLES[name];
+    obj.position.set(x, obj.position.y, z); // y is already the ground there: groundY(x, z)
+    Object.assign(obj.userData, { r, home: { x, z } });
+  }
+  const carryable = Object.values(movable);
   // [object, section id, hotspot anchor in the object's own coordinates]
   const nav = [[apronObj, 'tentang', [0, 1.95, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
     [notes, 'sehari-hari', [0, .3, 0]], [lap, 'barapp', [0, 1.35, -.4]], [sign, 'kontak', [0, .62, .05]]];
@@ -270,6 +275,7 @@ export async function mountRoom({ reduceMotion }) {
     if (hovered === obj) return;
     hovered = obj;
     holder.classList.toggle('is-hover', !!obj);
+    holder.classList.toggle('is-grab', carryable.includes(obj));
     for (const [id, s] of spots) s.classList.toggle('is-hot', !!obj && obj.userData.spot === id);
   }
   function setCubeHover(on) {
@@ -278,10 +284,87 @@ export async function mountRoom({ reduceMotion }) {
     holder.classList.toggle('is-hover', on);
     dirty = true;
   }
+  // A press on something movable may become a carry (see pressMode); anywhere else, a drag turns the room.
+  let press = null, carry = null, holdTimer = 0;
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), grabbed = new THREE.Vector3();
   holder.addEventListener('pointerdown', (e) => {
-    if (built && e.button === 0) { drag = { x: e.clientX, id: e.pointerId, trail: [] }; dragged = false; spin = 0; }
+    if (!built || e.button !== 0) return;
+    dragged = false;
+    spin = 0;
+    const obj = pick(e);
+    if (carryable.includes(obj) && tidyAt === null) { // nothing is picked up while Rapikan flies things home
+      press = { obj, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, t0: e.timeStamp, touch: e.pointerType === 'touch', id: e.pointerId };
+      clearTimeout(holdTimer);
+      if (press.touch) holdTimer = setTimeout(() => press && decide(HOLD_MS), HOLD_MS); // a resting finger sends no pointermove
+      return;
+    }
+    drag = { x: e.clientX, id: e.pointerId, trail: [] };
   });
+  function decide(ms) {
+    const mode = pressMode({ touch: press.touch, ms, dist: Math.hypot(press.cx - press.x, press.cy - press.y) });
+    if (mode === 'carry') startCarry();
+    if (mode === 'cancel') { // a finger that slid off before resting: it turns the room (or scrolls the page)
+      drag = { x: press.x, id: press.id, trail: [] };
+      press = null;
+      clearTimeout(holdTimer);
+    }
+  }
+  function startCarry() {
+    const { obj, id, cx, cy } = press;
+    press = null;
+    clearTimeout(holdTimer);
+    holder.setPointerCapture(id);
+    holder.classList.add('is-carrying');
+    setHover(null);
+    dragged = true; // the click that ends a carry does nothing else
+    // Where the pointer meets the ground plane under the thing, and how far that is from its center.
+    plane.constant = -obj.userData.base;
+    aim({ clientX: cx, clientY: cy });
+    if (!ray.ray.intersectPlane(plane, grabbed)) grabbed.copy(obj.position);
+    carry = { obj, id, dx: obj.position.x - grabbed.x, dz: obj.position.z - grabbed.z, vx: 0, vz: 0, t: performance.now() };
+  }
+  function moveCarry(e) {
+    aim(e);
+    if (!ray.ray.intersectPlane(plane, grabbed)) return;
+    const i = carryable.indexOf(carry.obj), was = carryable.map(o => [o.position.x, o.position.z]);
+    const feet = carryable.map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r }));
+    carryTo(feet, i, grabbed.x + carry.dx, grabbed.z + carry.dz);
+    const s = Math.max(.008, (e.timeStamp - carry.t) / 1000), now = performance.now() / 1000;
+    carry.vx = lerp(carry.vx, (feet[i].x - was[i][0]) / s, .5);
+    carry.vz = lerp(carry.vz, (feet[i].z - was[i][1]) / s, .5);
+    carry.t = e.timeStamp;
+    feet.forEach((f, k) => {
+      const o = carryable[k], d = o.userData, pushed = k !== i && Math.hypot(f.x - was[k][0], f.z - was[k][1]) > 1e-4;
+      if (pushed && !d.pushed) d.shoved = now; // a little squash where a push starts
+      if (pushed) d.base = groundY(f.x, f.z);
+      d.pushed = pushed;
+      o.position.x = f.x;
+      o.position.z = f.z;
+    });
+    dirty = true;
+  }
+  // Let go (or interrupted): it falls from where it was carried to the ground under it.
+  function dropCarry() {
+    const { obj } = carry, d = obj.userData;
+    carry = null;
+    holder.classList.remove('is-carrying');
+    d.base = groundY(obj.position.x, obj.position.z);
+    if (!reduceMotion.matches) Object.assign(d, { letGo: performance.now() / 1000, dropH: obj.position.y - d.base });
+    for (const o of carryable) o.userData.pushed = false;
+    dirty = true;
+  }
   holder.addEventListener('pointermove', (e) => {
+    const own = carry ?? press ?? drag;
+    if (own && e.pointerId !== own.id) return; // a second finger does not steer what the first one holds
+    if (carry) { moveCarry(e); return; }
+    if (press && !press.touch && !e.buttons) press = null; // released outside the canvas
+    if (press) {
+      press.cx = e.clientX;
+      press.cy = e.clientY;
+      decide(e.timeStamp - press.t0);
+      if (carry) moveCarry(e);
+      if (carry || press) return;
+    }
     if (drag && !e.buttons) endDrag(); // released outside the canvas before the drag took the pointer
     if (drag) {
       const dx = e.clientX - drag.x;
@@ -316,8 +399,11 @@ export async function mountRoom({ reduceMotion }) {
     drag = null;
     holder.classList.remove('is-dragging');
   };
-  holder.addEventListener('pointerup', endDrag);
-  holder.addEventListener('pointercancel', () => { endDrag(); dragged = false; }); // a vertical swipe became a scroll
+  const endPress = () => { clearTimeout(holdTimer); press = null; if (carry) dropCarry(); };
+  holder.addEventListener('pointerup', (e) => { endPress(); endDrag(e); });
+  holder.addEventListener('pointercancel', () => { endPress(); endDrag(); dragged = false; }); // a vertical swipe became a scroll
+  holder.addEventListener('touchmove', (e) => { if (carry) e.preventDefault(); }, { passive: false }); // carrying, not scrolling
+  holder.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press picks things up instead
   holder.addEventListener('pointerleave', () => { look.x = look.y = 0; setHover(null); setCubeHover(false); });
   holder.addEventListener('click', (e) => {
     if (dragged) { dragged = false; return; }
@@ -346,6 +432,18 @@ export async function mountRoom({ reduceMotion }) {
   const onScroll = () => { if (openAt === null && scrollY > 20) open(); };
   addEventListener('scroll', onScroll, { passive: true });
   openBtn?.addEventListener('click', open);
+  // Rapikan: put back everything a visitor carried around (it flies home in update()).
+  const tidyBtn = document.querySelector('.room-tidy');
+  let tidyAt = null;
+  tidyBtn?.addEventListener('click', () => {
+    if (carry) dropCarry();
+    for (const o of carryable) {
+      const d = o.userData, { x, z } = o.position;
+      if (Math.hypot(x - d.home.x, z - d.home.z) <= .05) continue;
+      Object.assign(d, { from: { x, z }, base: groundY(d.home.x, d.home.z), letGo: undefined });
+    }
+    tidyAt = performance.now() / 1000;
+  });
 
   /* ---------- Per frame: the opening, object reactions, camera. Returns whether anything moved. ---------- */
   let snap = true, ambient = false, shot = 'closed', cubeLanded = false;
@@ -392,9 +490,28 @@ export async function mountRoom({ reduceMotion }) {
     isle.visible = ot >= OPEN.grass[0];
     isle.scale.set(lerp(.12, 1, gr), 1, lerp(.12, 1, gr));
     decor.scale.y = Math.max(gr, .001);
+    // Rapikan: whatever was moved leaps up over the walls (a straight glide could pass through one), flies
+    // home and drops into place with a thud.
+    if (tidyAt !== null) {
+      const s = t - tidyAt, u = still ? 1 : easeOut(span(s, .15, .55)), hop = still ? 0 : (H + .5) * easeOut(span(s, 0, .15));
+      for (const o of carryable) {
+        const d = o.userData;
+        if (!d.from) continue; // it never left home
+        o.position.x = lerp(d.from.x, d.home.x, u);
+        o.position.z = lerp(d.from.z, d.home.z, u);
+        d.hop = hop;
+        if (u >= 1) Object.assign(d, { from: null, hop: 0 }, still ? {} : { letGo: t, dropH: hop });
+      }
+      if (u >= 1) tidyAt = null;
+      moving = true;
+    }
+    if (carry) { carry.vx *= Math.exp(-dt * 6); carry.vz *= Math.exp(-dt * 6); } // held still, it straightens up
     // Furniture falls in one piece at a time and squashes as it lands. Later a hover lifts it, and a click
-    // squashes the nav objects and spins or wiggles the pokes.
+    // squashes the nav objects and spins or wiggles the pokes. Carried things float, lean into the way they
+    // move, squash what they shove, and drop back to the ground when let go.
     const fin = span(ot, ...OPEN.finale);
+    const thud = s => (!still && s >= 0 && s < 1 ? -.22 * Math.sin(s * 18) * Math.exp(-s * 7) : 0); // landing squash
+    const ease = (a, b) => (Math.abs(b - a) < 1e-3 ? b : a + (b - a) * (still ? 1 : .2));
     items.forEach(([obj, kind], i) => {
       const d = obj.userData, [s, e] = dropWindow(i, items.length), u = span(ot, s, e), down = ot - e;
       if (down >= 0 && !d.landed) {
@@ -404,17 +521,36 @@ export async function mountRoom({ reduceMotion }) {
           puff((box3.min.x + box3.max.x) / 2, box3.min.y, (box3.min.z + box3.max.z) / 2, clamp(box3.max.x - box3.min.x, .6, 1.6));
         }
       }
-      const fall = kind === 'drop' ? dropHeight(u) : 0, grow = kind === 'grow' ? Math.max(easeBack(u), .002) : 1;
-      const bump = kind === 'drop' && !still && down >= 0 && down < 1 ? -.22 * Math.sin(down * 18) * Math.exp(-down * 7) : 0;
+      let fall = (kind === 'drop' ? dropHeight(u) : 0) + (d.hop ?? 0);
+      if (d.letGo !== undefined) { // let go of: a quarter second down to the ground, then it lands
+        const v = span(t, d.letGo, d.letGo + .25);
+        fall += d.dropH * (1 - v * v);
+        if (v >= 1) {
+          d.letGo = undefined;
+          d.landT = t;
+          obj.position.y = d.base; // hit the ground now, not eased down from the last falling frame
+          puff(obj.position.x, d.base, obj.position.z, clamp(d.r * 2, .6, 1.6));
+        }
+      }
+      const grow = kind === 'grow' ? Math.max(easeBack(u), .002) : 1;
+      const bump = thud(kind === 'drop' ? down : -1) + thud(t - (d.landT ?? -9));
+      const shoved = t - (d.shoved ?? -9), shove = !still && shoved < .6 ? .1 * Math.sin(shoved * 20) * Math.exp(-shoved * 8) : 0;
       const since = t - (d.hit ?? -9), live = !still && since < 1.2, poke = pokes.get(obj);
-      const sq = bump + (live && !poke ? .16 * Math.sin(since * 16) * Math.exp(-since * 5) : 0);
+      const sq = bump + shove + (live && !poke ? .16 * Math.sin(since * 16) * Math.exp(-since * 5) : 0);
       obj.visible = ot >= s;
       obj.scale.set(grow * (1 - sq / 2), grow * (1 + sq), grow * (1 - sq / 2));
       obj.rotation.y = d.rot + (live && poke === 'spin' ? Math.PI * 2 * easeOut(Math.min(1, since / .9)) : 0)
         + (obj === sign ? Math.PI * (1 - easeBack(fin)) : 0); // the BUKA sign flips to the front at the end
-      obj.rotation.z = live && poke === 'wiggle' ? Math.sin(since * 24) * .14 * Math.exp(-since * 4) : 0;
-      const y = d.base + fall + (obj === hovered ? .16 : 0);
-      if (live || bump || Math.abs(y - obj.position.y) > .001) moving = true;
+      const carried = carry?.obj === obj, lean = carried && !still;
+      if (d.r !== undefined) { // movable: leans up to .25 rad toward where it is carried
+        d.tx = ease(d.tx ?? 0, lean ? clamp(carry.vz * .05, -.25, .25) : 0);
+        d.tz = ease(d.tz ?? 0, lean ? clamp(-carry.vx * .05, -.25, .25) : 0);
+        obj.rotation.x = d.tx;
+      }
+      obj.rotation.z = (live && poke === 'wiggle' ? Math.sin(since * 24) * .14 * Math.exp(-since * 4) : 0) + (d.tz ?? 0);
+      const lift = carried ? (still ? 0 : .6) : obj === hovered ? .16 : 0;
+      const y = (carried ? groundY(obj.position.x, obj.position.z) : d.base) + fall + lift;
+      if (live || bump || shove || carried || d.tx || d.tz || Math.abs(y - obj.position.y) > .001) moving = true;
       obj.position.y = fall ? y : obj.position.y + (y - obj.position.y) * (still ? 1 : .2);
     });
     // Finale: the clock hands race round to the time, the laptop boots (black, a white flash, Barapp).
@@ -436,6 +572,10 @@ export async function mountRoom({ reduceMotion }) {
     root.classList.toggle('is-opening', ot >= 0 && !built);
     if (!built) setHover(null);
     shot = built ? activeStop() : ot < OPEN.jump[0] ? 'closed' : 'overview';
+    // Rapikan shows in the overview once something stands away from where it started.
+    const messy = built && shot === 'overview' && tidyAt === null
+      && carryable.some(o => Math.hypot(o.position.x - o.userData.home.x, o.position.z - o.userData.home.z) > .05);
+    if (tidyBtn && tidyBtn.hidden === messy) tidyBtn.hidden = !messy;
 
     const steaming = built && !still;
     // Steam and dust keep moving at ~25fps in the shots that show them (the machine or the window in frame).
@@ -517,7 +657,8 @@ export async function mountRoom({ reduceMotion }) {
     requestAnimationFrame(tick);
     const t = now / 1000, dt = Math.min(.1, t - last);
     last = t;
-    if (!layout || document.body.classList.contains('menu-open')) return; // no size yet, or the menu covers the screen
+    if (!layout) return; // no size yet
+    if (document.body.classList.contains('menu-open')) { if (carry) dropCarry(); return; } // the menu covers the screen
     const moving = update(t, dt);
     const ambientDue = ambient && t - lastFrame > .04;
     if (!moving && !ambientDue && !dirty) return;
@@ -529,7 +670,7 @@ export async function mountRoom({ reduceMotion }) {
     renderer.shadowMap.needsUpdate = moving; // steam and dust cast no shadows
     renderer.render(scene, camera);
   }
-  new ResizeObserver(() => { fit(); dirty = true; }).observe(holder);
+  new ResizeObserver(() => { if (carry) dropCarry(); fit(); dirty = true; }).observe(holder);
   fit();
   // Compile every material up front (compile skips hidden objects), so the opening does not stall each time a
   // new kind of object first shows up. The first update() hides them again.

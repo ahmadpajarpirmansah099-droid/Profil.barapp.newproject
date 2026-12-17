@@ -55,3 +55,76 @@ export function overlap(a, b) {
 
 // The same angle as `to` (degrees, modulo 360) that is closest to `from`; a tie goes to from - 180.
 export const turnToward = (from, to) => from + ((((to - from) % 360) + 540) % 360) - 180;
+
+/* ---------- Carrying things around ---------- */
+// Height of the ground at (x, z): the room's floor, or the grass around it.
+export const groundY = (x, z) => (x >= SLAB.x0 && x <= SLAB.x1 && z >= SLAB.z0 && z <= SLAB.z1 ? 0 : GRASS_Y);
+export const HOLD_MS = 330; // how long a finger rests on a thing before it picks it up
+// What a press on a movable thing has turned into. A mouse carries as soon as it moves; a finger has to
+// rest first, and one that moves before that is scrolling the page (or turning the room).
+export function pressMode({ touch, ms, dist }) {
+  if (!touch) return dist > 6 ? 'carry' : 'wait';
+  if (dist > 10) return 'cancel';
+  return ms >= HOLD_MS ? 'carry' : 'wait';
+}
+// Unit vector from a to b, or +x when they sit on the same spot.
+function apart(a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+  return len ? [dx / len, dz / len] : [1, 0];
+}
+// Moves footprint a out of b (a circle or a box) along the line that separates them.
+function pushOut(a, b) {
+  const d = overlap(a, b);
+  if (d <= 0) return;
+  const near = 'r' in b ? b : { x: clamp(a.x, b.x0, b.x1), z: clamp(a.z, b.z0, b.z1) };
+  if ('r' in b || near.x !== a.x || near.z !== a.z) {
+    const [nx, nz] = apart(near, a);
+    a.x += nx * d; a.z += nz * d;
+    return;
+  }
+  // Center inside (or on the edge of) a box: out through the nearest side.
+  const [, sx, sz] = [[a.x - b.x0, -1, 0], [b.x1 - a.x, 1, 0], [a.z - b.z0, 0, -1], [b.z1 - a.z, 0, 1]].reduce((m, s) => (s[0] < m[0] ? s : m));
+  a.x += sx * d; a.z += sz * d;
+}
+// Pushes footprints {x, z, r} apart, out of the obstacles and onto the island, in place. The held one
+// (an index, or -1) stays where the pointer put it and shoves the others; if they are stuck, it stops short.
+export function settle(items, held, obstacles = OBSTACLES, bounds = ISLAND) {
+  const place = a => {
+    for (const o of obstacles) pushOut(a, o);
+    a.x = clamp(a.x, bounds.x0 + a.r, bounds.x1 - a.r);
+    a.z = clamp(a.z, bounds.z0 + a.r, bounds.z1 - a.r);
+  };
+  for (let round = 0; round < 6; round++) {
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j], d = overlap(a, b);
+      if (d <= 0) continue;
+      const [nx, nz] = apart(a, b), ka = i === held ? 0 : j === held ? 1 : .5; // ka: a's share of the push
+      a.x -= nx * d * ka; a.z -= nz * d * ka;
+      b.x += nx * d * (1 - ka); b.z += nz * d * (1 - ka);
+    }
+    items.forEach(place);
+  }
+  if (held < 0) return;
+  const h = items[held];
+  items.forEach((b, k) => {
+    const d = k === held ? 0 : overlap(h, b);
+    if (d <= 0) return;
+    const [nx, nz] = apart(b, h); // stuck: back off
+    h.x += nx * d; h.z += nz * d;
+  });
+  place(h);
+}
+
+// Moves the held item toward (x, z), shoving the others (see settle), in steps of at most STEP with a settle
+// after each. settle pushes a footprint out through the nearest side, so one long jump could land it past the
+// middle of a wall and out the far side; STEP stays below the shallowest such depth (pot .36 + door leaf .1).
+export const STEP = .2;
+export function carryTo(items, held, x, z, obstacles = OBSTACLES, bounds = ISLAND) {
+  const h = items[held];
+  for (let n = Math.ceil(Math.hypot(x - h.x, z - h.z) / STEP); n > 0; n--) {
+    const dx = x - h.x, dz = z - h.z, k = Math.min(1, STEP / (Math.hypot(dx, dz) || 1));
+    h.x += dx * k;
+    h.z += dz * k;
+    settle(items, held, obstacles, bounds);
+  }
+}

@@ -113,13 +113,6 @@ export function posterInk() {
     g.fillStyle = '#d2ff3a'; g.fillText('kopi', 110, 220);
   });
 }
-export function skyTexture() {
-  return canvasTex(64, 128, (g, w, h) => {
-    const grad = g.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#e9f7bf'); grad.addColorStop(1, '#fbfdf2');
-    g.fillStyle = grad; g.fillRect(0, 0, w, h);
-  });
-}
 export function tagTexture() {
   return canvasTex(256, 96, (g, w, h) => {
     g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, w, h);

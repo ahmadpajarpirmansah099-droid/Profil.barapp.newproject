@@ -5,9 +5,9 @@
 // react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
 import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight } from './room-logic.js?v=1';
-import { C, DEG, mat, font, menuTexture, screenTexture, posterLime, posterInk, skyTexture, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
-import { H, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
-  desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook } from './room-props.js?v=1';
+import { C, DEG, mat, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
+import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
+  desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc } from './room-props.js?v=1';
 
 /* ---------- Camera tour ---------- */
 // What the camera looks at while each section is on screen. r: half the size of the area to frame
@@ -20,6 +20,8 @@ const SHOTS = {
   kontak: { target: [-1.6, 3.8, -4.7], r: 1.5, az: 80, el: 12 },
 };
 const ISO_DIR = new THREE.Vector3(1, .86, 1).normalize();
+// Where the sun sits on screen, right of and above the room's center, in world units (see applyCamera).
+const SUN = { x: 2.5, y: 6.3, r: 1.3 };
 const KEYS = ['x', 'y', 'z', 'logT', 'az', 'el', 'ax', 'ay'];
 
 /* ---------- Mount ---------- */
@@ -40,20 +42,29 @@ export async function mountRoom({ reduceMotion }) {
   holder.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  // A bright ground color lifts the walls toward white; the sun comes more from +x so the two
+  // A bright ground color lifts the walls toward white; the fill comes more from +x so the two
   // walls (and the cube's sides) get clearly different shades.
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xdedfd2, 1.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.0);
-  sun.position.set(8, 12, 5);
-  sun.target.position.set(0, 1.5, 0);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xdedfd2, 1.7));
+  const fill = new THREE.DirectionalLight(0xffffff, 1.5);
+  fill.position.set(8, 12, 5);
+  // The sun is warm and low behind the back wall: inside, it only lands where it comes through the window.
+  const sun = new THREE.DirectionalLight(0xffe2a8, 2.6);
+  sun.position.set(-3.5, 17, -18);
+  sun.target.position.set(-1.2, 0, .5);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 });
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.radius = 4; // soft edges (PCFShadowMap, the default type)
   sun.shadow.bias = -.0004;
   sun.shadow.normalBias = .03;
-  scene.add(sun, sun.target);
+  scene.add(fill, sun, sun.target);
+  renderer.shadowMap.autoUpdate = false; // redrawn only on frames where something moved (tick)
+  const sunDir = sun.target.position.clone().sub(sun.position).normalize();
+  const shafts = sunShafts(WINDOW, sunDir), dust = dustMotes(WINDOW, sunDir), sunBall = sunDisc();
+  const lamps = pendantLamps(), lampLight = new THREE.PointLight(0xfff0c0, 0, 7, 2);
+  lampLight.position.set(-3.75, 4.3, -1.6);
+  scene.add(shafts, dust, sunBall, lampLight); // in scene, not world, so clicks go through them
 
   const world = new THREE.Group();
   scene.add(world);
@@ -112,8 +123,8 @@ export async function mountRoom({ reduceMotion }) {
   const clockObj = clock();
   // [object, how it arrives], in the order they arrive: 'drop' falls from above, 'grow' scales up in place.
   const items = [
-    barCounter(), desk(), shelves(), menuBoard(menuTexture()), windowFrame(skyTexture()), apronObj,
-    posters(posterLime(), posterInk()), sign, clockObj, machine, mill, cupsAndBags(), stoolA, stoolB, lap,
+    barCounter(), desk(), shelves(), menuBoard(menuTexture()), windowFrame(), apronObj,
+    posters(posterLime(), posterInk()), sign, clockObj, machine, mill, cupsAndBags(), lamps, stoolA, stoolB, lap,
     deskThings(), seat, rugAndTable(), notes, pot,
   ].map(obj => [obj, 'drop']);
   for (const [obj] of items) { obj.userData.base = obj.position.y; obj.userData.rot = obj.rotation.y; world.add(obj); }
@@ -166,6 +177,8 @@ export async function mountRoom({ reduceMotion }) {
       const v = c.clone().applyMatrix4(isoCam.matrixWorldInverse);
       minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y);
     }
+    // The sun, in this view, sits at (SUN.x, SUN.y) from the room's center.
+    minX = Math.min(minX, SUN.x - SUN.r); maxX = Math.max(maxX, SUN.x + SUN.r); maxY = Math.max(maxY, SUN.y + SUN.r);
     // Wide screens: the room sits right of the intro text and the panels (38% → 96%).
     // Narrower ones: the room sits on top, text and panels below. style.css switches at the same 6/5 ratio.
     const wide = aspect > 1.2;
@@ -197,7 +210,7 @@ export async function mountRoom({ reduceMotion }) {
     if (stops.length && stops[stops.length - 1].getBoundingClientRect().bottom < innerHeight * .4) id = 'overview';
     return id;
   }
-  const dir = new THREE.Vector3();
+  const dir = new THREE.Vector3(), axis = new THREE.Vector3();
   function applyCamera() {
     const az = clamp(cam.az + dragAz + shownLook.x * 4, 6, 84) * DEG; // past 0 or 90 you would see the backs of the walls
     const el = clamp(cam.el - shownLook.y * 3, 8, 75) * DEG;
@@ -209,6 +222,11 @@ export async function mountRoom({ reduceMotion }) {
     camera.top = cam.ay * T; camera.bottom = (cam.ay - 1) * T;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    // The sun stays in the sky behind the room, at the same place on screen however the room is turned.
+    sunBall.position.copy(isoTarget).addScaledVector(dir, -30)
+      .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 0), SUN.x)
+      .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 1), SUN.y);
+    sunBall.quaternion.copy(camera.quaternion);
   }
 
   /* ---------- Pointer: hover, click, poke, drag to turn the room, parallax ---------- */
@@ -300,7 +318,7 @@ export async function mountRoom({ reduceMotion }) {
   openBtn?.addEventListener('click', open);
 
   /* ---------- Per frame: the opening, object reactions, camera. Returns whether anything moved. ---------- */
-  let snap = true, steamShot = false, shot = 'closed', cubeLanded = false;
+  let snap = true, ambient = false, shot = 'closed', cubeLanded = false;
   const box3 = new THREE.Box3();
   function update(t, dt) {
     const still = reduceMotion.matches;
@@ -322,6 +340,8 @@ export async function mountRoom({ reduceMotion }) {
     slabTop.color.lerpColors(cubeColor, floorColor, sp);
     slabFront.color.lerpColors(whiteColor, inkColor, sp);
     ground.material.opacity = .12 * (1 - sp); // the floating cube needs a shadow under it, the room does not
+    // Just under the closed cube, so the low sun from behind lays its shadow close in front of it, not off screen.
+    ground.position.y = lerp(1, -.52, j);
     trims.visible = sp >= 1;
     if (ot >= OPEN.land[0] && !cubeLanded) {
       cubeLanded = true;
@@ -367,6 +387,15 @@ export async function mountRoom({ reduceMotion }) {
     hourHand.rotation.x = -ha * easeOut(fin);
     minuteHand.rotation.x = -(ma + Math.PI * 4) * easeOut(fin);
     lap.userData.screen.material.color.setScalar(fin < .2 ? 0 : fin < .35 ? 2.5 : 1);
+    // The lamps flicker twice and stay on; the sun comes up and its light fades in through the window.
+    const lit = fin > 0 ? [1, 0, 1, 0][Math.floor(fin * 10)] ?? 1 : 0;
+    for (const b of lamps.userData.bulbs) b.material.emissiveIntensity = 1.4 * lit;
+    lampLight.intensity = 6 * lit;
+    shafts.visible = dust.visible = sunBall.visible = fin > 0;
+    for (const m of shafts.userData.mats) m.opacity = m.userData.target * easeOut(fin);
+    dust.material.opacity = .7 * easeOut(fin);
+    sunBall.scale.setScalar(Math.max(easeBack(fin), .001));
+    if (dust.visible) dust.userData.move(t);
     built = ot >= BUILT_AT;
     root.classList.toggle('is-built', built);
     root.classList.toggle('is-opening', ot >= 0 && !built);
@@ -374,7 +403,8 @@ export async function mountRoom({ reduceMotion }) {
     shot = built ? activeStop() : ot < OPEN.jump[0] ? 'closed' : 'overview';
 
     const steaming = built && !still;
-    steamShot = steaming && (shot === 'overview' || shot === 'perjalanan'); // the machine is in frame
+    // Steam and dust keep moving at ~25fps in the shots that show them (the machine or the window in frame).
+    ambient = steaming && (shot === 'overview' || shot === 'perjalanan' || shot === 'kontak');
     steam.forEach((s) => {
       const u = (t * .45 + s.userData.phase) % 1;
       s.position.set(.8, .32 + u * .9, -.32 + Math.sin((u + s.userData.phase) * 6) * .05);
@@ -433,7 +463,7 @@ export async function mountRoom({ reduceMotion }) {
     }
   }
 
-  // The loop always runs, but only renders when something moved (the steam at ~25fps while it is in frame).
+  // The loop always runs, but only renders when something moved (steam and dust at ~25fps while in frame).
   let last = performance.now() / 1000, lastFrame = 0;
   function tick(now) {
     requestAnimationFrame(tick);
@@ -441,13 +471,14 @@ export async function mountRoom({ reduceMotion }) {
     last = t;
     if (!layout || document.body.classList.contains('menu-open')) return; // no size yet, or the menu covers the screen
     const moving = update(t, dt);
-    const steamDue = steamShot && t - lastFrame > .04;
-    if (!moving && !steamDue && !dirty) return;
+    const ambientDue = ambient && t - lastFrame > .04;
+    if (!moving && !ambientDue && !dirty) return;
     dirty = false;
     lastFrame = t;
     world.updateMatrixWorld();
     applyCamera();
     placeSpots();
+    renderer.shadowMap.needsUpdate = moving; // steam and dust cast no shadows
     renderer.render(scene, camera);
   }
   new ResizeObserver(() => { fit(); dirty = true; }).observe(holder);

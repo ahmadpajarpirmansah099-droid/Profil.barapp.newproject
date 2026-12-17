@@ -4,12 +4,23 @@ import * as THREE from 'three';
 import { C, mat, shade, box, cyl, part, pivot, picture } from './room-kit.js?v=1';
 
 export const H = 6.4; // wall height
+// The hole in the back wall (room coordinates); z is the wall's inside face.
+export const WINDOW = { x0: -2.7, x1: -.5, y0: 3.0, y1: 5.2, z: -5.0 };
+// A plain block of wall standing on y0.
+const wallPiece = (w, h, d, x, y0, z) => {
+  const m = shade(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(C.wall)));
+  m.position.set(x, y0 + h / 2, z);
+  return m;
+};
 // Left and back walls with lime edges, and the lime trims around the floor that show once it has flattened.
+// The back wall is four blocks around the window hole.
 export function walls() {
-  const wallGeo = (w, d) => { const geo = new THREE.BoxGeometry(w, H, d); geo.translate(0, H / 2, 0); return geo; };
-  const leftWall = part(-5.15, 0, -.15, shade(new THREE.Mesh(wallGeo(.3, 10.3), mat(C.wall))),
+  const { x0, x1, y0, y1 } = WINDOW, xc = (x0 + x1) / 2;
+  const leftWall = part(-5.15, 0, -.15, wallPiece(.3, H, 10.3, 0, 0, 0),
     box(.36, .12, 10.36, C.lime, 0, H, 0, .02), box(.36, H + .12, .1, C.lime, 0, 0, 5.18, .02));
-  const backWall = part(0, 0, -5.15, shade(new THREE.Mesh(wallGeo(10, .3), mat(C.wall))),
+  const backWall = part(0, 0, -5.15,
+    wallPiece(x0 + 5, H, .3, (x0 - 5) / 2, 0, 0), wallPiece(5 - x1, H, .3, (x1 + 5) / 2, 0, 0),
+    wallPiece(x1 - x0, y0, .3, xc, 0, 0), wallPiece(x1 - x0, H - y1, .3, xc, y1, 0),
     box(10.06, .12, .36, C.lime, -.03, H, 0, .02), box(.1, H + .12, .36, C.lime, 5.03, 0, 0, .02));
   const trims = part(0, 0, 0, box(10.3, .07, .04, C.lime, -.15, -.07, 5.02, .01), box(.04, .07, 10.3, C.lime, 5.02, -.07, -.15, .01));
   return { leftWall, backWall, trims };
@@ -75,8 +86,12 @@ export function menuBoard(tex) {
     box(.08, 1.95, 2.25, C.ink, -4.96, 3.3, .75, .03),
     picture(2.05, 1.76, tex, -4.91, 4.27, .75, 'x')), 'center');
 }
-export function windowFrame(tex) {
-  const g = part(0, 0, 0, picture(2.2, 2.2, tex, -1.6, 4.1, -4.97, 'z'));
+// Frame and a faint glass pane in the wall's window hole; the glass casts no shadow, so the sun comes through.
+export function windowFrame() {
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2),
+    new THREE.MeshStandardMaterial({ color: 0xe9f7bf, transparent: true, opacity: .12, roughness: .05 }));
+  glass.position.set(-1.6, 4.1, -5.02);
+  const g = part(0, 0, 0, glass);
   const bar = (w, h, x, yc) => box(w, h, .12, C.ink, x, yc - h / 2, -4.93, .02);
   g.add(bar(2.32, .12, -1.6, 5.2), bar(2.32, .12, -1.6, 3.0), bar(.12, 2.3, -2.7, 4.1), bar(.12, 2.3, -.5, 4.1),
     bar(.08, 2.2, -1.6, 4.1), bar(2.2, .08, -1.6, 4.1), box(2.6, .1, .34, C.white, -1.6, 2.86, -4.85, .03));
@@ -103,6 +118,76 @@ export function clock() {
   Object.assign(g.userData, { hands, angles }); // the opening winds the hands round to the time
   return g;
 }
+// Two lamps over the bar on long cables. Their bulbs light up at the end of the opening (userData.bulbs).
+export function pendantLamps() {
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff0c0, emissiveIntensity: 0, roughness: .4 });
+  const g = part(0, 0, 0), bulbs = [];
+  for (const z of [-2.6, -.6]) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.12, 16, 12), bulbMat);
+    bulb.position.set(-3.75, 4.42, z);
+    bulbs.push(bulb);
+    g.add(cyl(.012, .012, 1.6, C.ink, -3.75, 4.8, z, 6), cyl(.09, .34, .36, C.ink, -3.75, 4.44, z),
+      cyl(.345, .345, .03, C.lime, -3.75, 4.43, z), bulb);
+  }
+  g.userData.bulbs = bulbs;
+  return pivot(g, 'center');
+}
+
+/* ---------- Sunlight: shafts through the window, dust in them, the sun itself ---------- */
+// Two see-through prisms from the window's corners down along the sunlight to the floor; the second is a
+// little wider and fainter, for a soft edge. Plus the patch where the light lands, which the dark floor
+// barely shows by itself. Additive, so they only brighten. userData.mats fade them in.
+export function sunShafts(win, dir) {
+  const g = new THREE.Group(), cx = (win.x0 + win.x1) / 2, cy = (win.y0 + win.y1) / 2;
+  const add = (pos, opacity) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const m = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    m.userData.target = opacity;
+    g.add(new THREE.Mesh(geo, m));
+  };
+  for (const [grow, opacity] of [[1, .14], [1.08, .06]]) {
+    const hw = (win.x1 - win.x0) / 2 * grow, hh = (win.y1 - win.y0) / 2 * grow;
+    const top = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => new THREE.Vector3(cx + x, cy + y, win.z));
+    const floor = top.map(p => p.clone().addScaledVector(dir, p.y / -dir.y));
+    const pos = [];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      pos.push(...top[i], ...top[j], ...floor[j], ...top[i], ...floor[j], ...floor[i]);
+    }
+    add(pos, opacity);
+    if (grow === 1) add([floor[0], floor[1], floor[2], floor[0], floor[2], floor[3]].flatMap(p => [p.x, .01, p.z]), .2);
+  }
+  g.userData.mats = g.children.map(m => m.material);
+  return g;
+}
+// Dust drifting down the light. userData.move(t) slides each speck along the shaft from its own start.
+export function dustMotes(win, dir, n = 40) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, color: 0xfff6d8, transparent: true, opacity: .7, depthWrite: false }));
+  pts.frustumCulled = false; // the specks move every frame, the bounding sphere would go stale
+  const seed = pts.userData.seed = Array.from({ length: n }, () => ({ u0: Math.random(), ox: Math.random(), oy: Math.random() }));
+  pts.userData.move = (t) => {
+    const p = geo.attributes.position;
+    seed.forEach(({ u0, ox, oy }, i) => {
+      const x = win.x0 + (win.x1 - win.x0) * ox, y = win.y0 + (win.y1 - win.y0) * oy;
+      const along = (u0 + t * .02) % 1 * y / -dir.y; // from the window down to the floor
+      p.setXYZ(i, x + dir.x * along + Math.sin(t * .7 + i) * .06, y + dir.y * along + Math.sin(t * .9 + i * 2) * .05, win.z + dir.z * along);
+    });
+    p.needsUpdate = true;
+  };
+  return pts;
+}
+// The sun: a bright disc with a faint halo, unlit. room.js keeps it facing the camera, behind the room.
+export function sunDisc() {
+  const disc = (r, opacity) => new THREE.Mesh(new THREE.CircleGeometry(r, 48),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c2, transparent: opacity < 1, opacity, depthWrite: opacity === 1, toneMapped: false }));
+  const halo = disc(2.2, .25);
+  halo.position.z = -.01;
+  return part(0, 0, 0, halo, disc(1.3, 1));
+}
+
 // Pajar's apron on a hook past the end of the counter. Built facing +z, then turned to face the room.
 export function apron(tagTex) {
   const s = new THREE.Shape();

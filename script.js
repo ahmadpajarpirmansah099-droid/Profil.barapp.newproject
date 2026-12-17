@@ -41,19 +41,11 @@
     }
   });
 
-  /* ---------- 3D room intro: scroll progress goes to --p, room.js builds the room from it ---------- */
-  const intro = document.querySelector('.room-intro');
-  function introProgress() {
-    if (!intro) return;
-    const r = intro.getBoundingClientRect();
-    const travel = r.height - window.innerHeight;
-    const p = reduceMotion.matches || travel <= 0 ? 1 : clamp(-r.top / travel, 0, 1);
-    intro.style.setProperty('--p', p.toFixed(4));
-  }
-  if (intro) {
+  /* ---------- 3D room intro: room.js shows a closed cube and opens the room when it is clicked ---------- */
+  if (document.querySelector('.room-intro')) {
     // No WebGL or the CDN is down: .no-3d turns the page back into a title screen and stacked sections.
-    import('./room.js?v=2')
-      .then(m => m.mountRoom({ intro, reduceMotion }))
+    import('./room.js?v=3')
+      .then(m => m.mountRoom({ reduceMotion }))
       .catch(() => document.documentElement.classList.add('no-3d'));
   }
 
@@ -78,7 +70,7 @@
     });
   });
 
-  /* ---------- Scroll: progress bar, photo drift, room intro ---------- */
+  /* ---------- Scroll: progress bar, photo drift ---------- */
   const progressBar = document.getElementById('progressBar');
   const drifters = [...document.querySelectorAll('[data-drift]')];
   const shiftScene = document.querySelector('.shift-scene');
@@ -103,7 +95,6 @@
     } else {
       shiftScene?.classList.remove('at-laptop');
     }
-    introProgress();
     ticking = false;
   }
 

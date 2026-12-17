@@ -5,11 +5,11 @@
 // react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
 import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight,
-  GRASS_Y, MOVABLES, PATH, turnToward, groundY, carryTo, pressMode, HOLD_MS } from './room-logic.js?v=1';
+  GRASS_Y, MOVABLES, PATH, turnToward, groundY, settle, carryTo, pressMode, HOLD_MS } from './room-logic.js?v=2';
 import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
 import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
   desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc,
-  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp } from './room-props.js?v=1';
+  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp } from './room-props.js?v=2';
 
 /* ---------- Camera tour ---------- */
 // What the camera looks at while each section is on screen. r: half the size of the area to frame
@@ -30,7 +30,7 @@ const KEYS = ['x', 'y', 'z', 'logT', 'az', 'el', 'ax', 'ay'];
 export async function mountRoom({ reduceMotion }) {
   const root = document.documentElement;
   const holder = document.querySelector('.room-canvas');
-  const openBtn = document.querySelector('.room-open');
+  const openBtn = document.querySelector('.room-open'), intro = document.querySelector('.room-intro');
   const spots = new Map([...document.querySelectorAll('.spot')].map(s => [s.dataset.spot, s]));
   const stops = [...document.querySelectorAll('.room-intro ~ section[id]')];
   // Canvas textures draw text once, so the page fonts must be loaded first.
@@ -231,6 +231,7 @@ export async function mountRoom({ reduceMotion }) {
     return id;
   }
   const dir = new THREE.Vector3(), axis = new THREE.Vector3();
+  let sunUp = 0; // how far the sun has come up in the finale (update), 0 → 1
   function applyCamera() {
     const az = (cam.az + shownLook.x * 4) * DEG; // any angle: the room turns all the way round
     const el = clamp(cam.el - shownLook.y * 3, 8, 75) * DEG;
@@ -242,11 +243,14 @@ export async function mountRoom({ reduceMotion }) {
     camera.top = cam.ay * T; camera.bottom = (cam.ay - 1) * T;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    // The sun stays in the sky behind the room, at the same place on screen however the room is turned.
+    // The sun sits in the sky behind the room, at the same place on screen, while the room faces it. Turned away
+    // from it, the sun shrinks away: gone once it is off to the side of the camera (face 0).
     sunBall.position.copy(isoTarget).addScaledVector(dir, -30)
       .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 0), SUN.x)
       .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 1), SUN.y);
     sunBall.quaternion.copy(camera.quaternion);
+    const face = (dir.x * sunDir.x + dir.z * sunDir.z) / Math.hypot(dir.x, dir.z) / Math.hypot(sunDir.x, sunDir.z);
+    sunBall.scale.setScalar(Math.max(sunUp * span(face, 0, .35), .001));
   }
 
   /* ---------- Pointer: hover, click, poke, drag to turn the room, parallax ---------- */
@@ -287,8 +291,11 @@ export async function mountRoom({ reduceMotion }) {
   // A press on something movable may become a carry (see pressMode); anywhere else, a drag turns the room.
   let press = null, carry = null, holdTimer = 0;
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), grabbed = new THREE.Vector3();
+  // A second finger is ignored while the first one presses, carries or turns the room.
+  const other = e => { const own = carry ?? press ?? drag; return !!own && e.pointerId !== own.id; };
   holder.addEventListener('pointerdown', (e) => {
-    if (!built || e.button !== 0) return;
+    if (!built || e.button !== 0 || other(e)) return;
+    if (carry) dropCarry(); // its release went unseen: the mouse was let go outside the window
     dragged = false;
     spin = 0;
     const obj = pick(e);
@@ -323,40 +330,47 @@ export async function mountRoom({ reduceMotion }) {
     if (!ray.ray.intersectPlane(plane, grabbed)) grabbed.copy(obj.position);
     carry = { obj, id, dx: obj.position.x - grabbed.x, dz: obj.position.z - grabbed.z, vx: 0, vz: 0, t: performance.now() };
   }
-  function moveCarry(e) {
-    aim(e);
-    if (!ray.ray.intersectPlane(plane, grabbed)) return;
-    const i = carryable.indexOf(carry.obj), was = carryable.map(o => [o.position.x, o.position.z]);
-    const feet = carryable.map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r }));
-    carryTo(feet, i, grabbed.x + carry.dx, grabbed.z + carry.dz);
-    const s = Math.max(.008, (e.timeStamp - carry.t) / 1000), now = performance.now() / 1000;
-    carry.vx = lerp(carry.vx, (feet[i].x - was[i][0]) / s, .5);
-    carry.vz = lerp(carry.vz, (feet[i].z - was[i][1]) / s, .5);
-    carry.t = e.timeStamp;
+  const footprints = () => carryable.map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r }));
+  // Moves everything to where its footprint ended up. Whatever moved other than the held one (index i) was shoved.
+  function moveTo(feet, i) {
+    const now = performance.now() / 1000;
     feet.forEach((f, k) => {
-      const o = carryable[k], d = o.userData, pushed = k !== i && Math.hypot(f.x - was[k][0], f.z - was[k][1]) > 1e-4;
+      const o = carryable[k], d = o.userData, pushed = k !== i && Math.hypot(f.x - o.position.x, f.z - o.position.z) > 1e-4;
       if (pushed && !d.pushed) d.shoved = now; // a little squash where a push starts
       if (pushed) d.base = groundY(f.x, f.z);
       d.pushed = pushed;
       o.position.x = f.x;
       o.position.z = f.z;
     });
+  }
+  function moveCarry(e) {
+    aim(e);
+    if (!ray.ray.intersectPlane(plane, grabbed)) return;
+    const i = carryable.indexOf(carry.obj), { x, z } = carry.obj.position, feet = footprints();
+    carryTo(feet, i, grabbed.x + carry.dx, grabbed.z + carry.dz);
+    const s = Math.max(.008, (e.timeStamp - carry.t) / 1000);
+    carry.vx = lerp(carry.vx, (feet[i].x - x) / s, .5);
+    carry.vz = lerp(carry.vz, (feet[i].z - z) / s, .5);
+    carry.t = e.timeStamp;
+    moveTo(feet, i);
     dirty = true;
   }
-  // Let go (or interrupted): it falls from where it was carried to the ground under it.
+  // Let go (or interrupted): it falls from where it was carried to the ground under it, sliding off the floor's
+  // edge onto the grass if it was let go across it (settle).
   function dropCarry() {
-    const { obj } = carry, d = obj.userData;
+    const { obj } = carry, d = obj.userData, feet = footprints();
     carry = null;
     holder.classList.remove('is-carrying');
+    settle(feet, -1);
+    moveTo(feet, carryable.indexOf(obj));
     d.base = groundY(obj.position.x, obj.position.z);
     if (!reduceMotion.matches) Object.assign(d, { letGo: performance.now() / 1000, dropH: obj.position.y - d.base });
     for (const o of carryable) o.userData.pushed = false;
     dirty = true;
   }
   holder.addEventListener('pointermove', (e) => {
-    const own = carry ?? press ?? drag;
-    if (own && e.pointerId !== own.id) return; // a second finger does not steer what the first one holds
-    if (carry) { moveCarry(e); return; }
+    if (other(e)) return;
+    if (carry) { if (e.buttons || e.pointerType === 'touch') moveCarry(e); else dropCarry(); return; } // no button: let go outside the window
     if (press && !press.touch && !e.buttons) press = null; // released outside the canvas
     if (press) {
       press.cx = e.clientX;
@@ -400,8 +414,8 @@ export async function mountRoom({ reduceMotion }) {
     holder.classList.remove('is-dragging');
   };
   const endPress = () => { clearTimeout(holdTimer); press = null; if (carry) dropCarry(); };
-  holder.addEventListener('pointerup', (e) => { endPress(); endDrag(e); });
-  holder.addEventListener('pointercancel', () => { endPress(); endDrag(); dragged = false; }); // a vertical swipe became a scroll
+  holder.addEventListener('pointerup', (e) => { if (!other(e)) { endPress(); endDrag(e); } });
+  holder.addEventListener('pointercancel', (e) => { if (!other(e)) { endPress(); endDrag(); dragged = false; } }); // a vertical swipe became a scroll
   holder.addEventListener('touchmove', (e) => { if (carry) e.preventDefault(); }, { passive: false }); // carrying, not scrolling
   holder.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press picks things up instead
   holder.addEventListener('pointerleave', () => { look.x = look.y = 0; setHover(null); setCubeHover(false); });
@@ -422,6 +436,7 @@ export async function mountRoom({ reduceMotion }) {
     if (openAt === null) {
       openAt = now;
       setCubeHover(false);
+      if (document.activeElement === openBtn) { intro.tabIndex = -1; intro.focus({ preventScroll: true }); } // not lost to the page
       if (openBtn) openBtn.hidden = true;
       removeEventListener('scroll', onScroll);
     } else if (now - openAt >= SKIP_AFTER && now - openAt < OPEN_END) {
@@ -446,7 +461,7 @@ export async function mountRoom({ reduceMotion }) {
   });
 
   /* ---------- Per frame: the opening, object reactions, camera. Returns whether anything moved. ---------- */
-  let snap = true, ambient = false, shot = 'closed', cubeLanded = false;
+  let snap = true, ambient = false, shot = 'closed', cubeLanded = false, shaded = true; // shaded: things moved, so shadows did
   const box3 = new THREE.Box3();
   function update(t, dt) {
     const still = reduceMotion.matches;
@@ -565,7 +580,7 @@ export async function mountRoom({ reduceMotion }) {
     shafts.visible = dust.visible = sunBall.visible = fin > 0;
     for (const m of shafts.userData.mats) m.opacity = m.userData.target * easeOut(fin);
     dust.material.opacity = .7 * easeOut(fin);
-    sunBall.scale.setScalar(Math.max(easeBack(fin), .001));
+    sunUp = easeBack(fin); // applyCamera sizes the sun
     if (dust.visible) dust.userData.move(t);
     built = ot >= BUILT_AT;
     root.classList.toggle('is-built', built);
@@ -595,6 +610,7 @@ export async function mountRoom({ reduceMotion }) {
       m.material.opacity = .6 * (1 - a);
     }
 
+    shaded = moving; // from here on only the camera moves, which leaves the sun's shadows as they are
     // Turning: a drag that was let go coasts to a stop. The overview stays at whatever angle it was turned
     // to; a close-up glides back to its own angle, so turning there is only a peek.
     const turning = !!drag && dragged;
@@ -667,7 +683,7 @@ export async function mountRoom({ reduceMotion }) {
     world.updateMatrixWorld();
     applyCamera();
     placeSpots();
-    renderer.shadowMap.needsUpdate = moving; // steam and dust cast no shadows
+    renderer.shadowMap.needsUpdate = shaded; // the camera, steam and dust change no shadows
     renderer.render(scene, camera);
   }
   new ResizeObserver(() => { if (carry) dropCarry(); fit(); dirty = true; }).observe(holder);
@@ -680,8 +696,11 @@ export async function mountRoom({ reduceMotion }) {
   if (openBtn) openBtn.hidden = openAt !== null;
   onScroll(); // arrived already scrolled down, e.g. at #kontak
   requestAnimationFrame(tick);
+  // has-3d moves every section, so the browser's jump to a #section link lands somewhere else: jump again, unless
+  // the visitor has scrolled that section off the screen while the room loaded.
+  const target = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+  const seen = target?.getBoundingClientRect(), onScreen = !!seen && seen.bottom > 0 && seen.top < innerHeight;
   holder.classList.add('is-ready');
   root.classList.add('has-3d');
-  // has-3d moves every section, so the browser's jump to a #section link landed somewhere else: jump again.
-  if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+  if (onScreen) target.scrollIntoView({ behavior: 'instant' });
 }

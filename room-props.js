@@ -1,7 +1,8 @@
 // Everything in the 3D room (room.js), built in room coordinates: the floor is 10.3 x 10.3 with its top at y 0,
 // the left wall stands at x -5.15 and the back wall at z -5.15.
 import * as THREE from 'three';
-import { C, mat, shade, box, cyl, part, pivot, picture } from './room-kit.js?v=1';
+import { C, DEG, mat, shade, box, cyl, part, pivot, picture } from './room-kit.js?v=1';
+import { lerp, overlap, ISLAND, SLAB, GRASS_Y, MOVABLES, OBSTACLES, PATH } from './room-logic.js?v=1';
 
 export const H = 6.4; // wall height
 // The hole in the back wall (room coordinates); z is the wall's inside face.
@@ -12,12 +13,18 @@ const wallPiece = (w, h, d, x, y0, z) => {
   m.position.set(x, y0 + h / 2, z);
   return m;
 };
+const ball = (r, color, x, y, z) => {
+  const m = shade(new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mat(color)));
+  m.position.set(x, y, z);
+  return m;
+};
 // Left and back walls with lime edges, and the lime trims around the floor that show once it has flattened.
-// The back wall is four blocks around the window hole.
+// The left wall is three blocks around the door (z 3.3 to 4.6, 2.9 high), the back wall four around the window.
 export function walls() {
   const { x0, x1, y0, y1 } = WINDOW, xc = (x0 + x1) / 2;
-  const leftWall = part(-5.15, 0, -.15, wallPiece(.3, H, 10.3, 0, 0, 0),
-    box(.36, .12, 10.36, C.lime, 0, H, 0, .02), box(.36, H + .12, .1, C.lime, 0, 0, 5.18, .02));
+  const leftWall = part(-5.15, 0, 0,
+    wallPiece(.3, H, 8.6, 0, 0, -1.0), wallPiece(.3, H, .4, 0, 0, 4.8), wallPiece(.3, H - 2.9, 1.3, 0, 2.9, 3.95),
+    box(.36, .12, 10.36, C.lime, 0, H, -.15, .02), box(.36, H + .12, .1, C.lime, 0, 0, 5.03, .02));
   const backWall = part(0, 0, -5.15,
     wallPiece(x0 + 5, H, .3, (x0 - 5) / 2, 0, 0), wallPiece(5 - x1, H, .3, (x1 + 5) / 2, 0, 0),
     wallPiece(x1 - x0, y0, .3, xc, 0, 0), wallPiece(x1 - x0, H - y1, .3, xc, y1, 0),
@@ -308,4 +315,143 @@ export function notebook(tex) {
   const g = part(.9, .9, 1.32, box(.8, .04, .56, C.ink, 0, 0, 0, .015), pages, pencil);
   g.rotation.y = .3;
   return g;
+}
+
+/* ---------- The yard: a grass island around the room (positions come from room-logic.js) ---------- */
+// Black soil with a grass top at GRASS_Y; centered on the origin so it can grow out from under the cube.
+export function island() {
+  return part(0, 0, 0, box(16.6, 1.2, 16.6, C.ink, 0, -1.7, 0, .08), box(16.7, .14, 16.7, C.grass, 0, GRASS_Y - .14, 0, .05));
+}
+// Seeded random numbers (an LCG), so the grass and stones come out the same on every visit.
+const seeded = s => () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+const dummy = new THREE.Object3D();
+const placeAt = (mesh, i, x, y, z, rx = 0, ry = 0, rz = 0) => {
+  dummy.position.set(x, y, z);
+  dummy.rotation.set(rx, ry, rz);
+  dummy.updateMatrix();
+  mesh.setMatrixAt(i, dummy.matrix);
+};
+// Stepping stones along the path to the door; y is up from the grass (the parent sits at GRASS_Y).
+export function stonePath(path) {
+  const rand = seeded(3);
+  const stones = new THREE.InstancedMesh(new THREE.CylinderGeometry(.32, .34, .06, 7), mat(C.khaki), path.length);
+  path.forEach(([x, z], i) => placeAt(stones, i, x, .01, z, 0, rand() * Math.PI));
+  stones.receiveShadow = true;
+  return stones;
+}
+// Grass tufts and little flowers scattered on the free grass: off the floor, the path and anything standing there.
+export function grassTufts() {
+  const rand = seeded(7), keep = { x: 0, z: 0, r: .1 };
+  const free = (x, z) => !(x > SLAB.x0 - .3 && x < SLAB.x1 + .3 && z > SLAB.z0 - .3 && z < SLAB.z1 + .3)
+    && PATH.every(([px, pz]) => Math.hypot(x - px, z - pz) > .5)
+    && OBSTACLES.every(o => overlap(Object.assign(keep, { x, z }), o) <= 0)
+    && Object.values(MOVABLES).every(m => Math.hypot(x - m.x, z - m.z) > m.r + .2);
+  const spot = () => {
+    for (let i = 0; i < 200; i++) {
+      const x = lerp(ISLAND.x0 + .3, ISLAND.x1 - .3, rand()), z = lerp(ISLAND.z0 + .3, ISLAND.z1 - .3, rand());
+      if (free(x, z)) return [x, z];
+    }
+    return [ISLAND.x1 - .3, ISLAND.z1 - .3]; // unreachable with this layout; keeps the loop finite
+  };
+  const blades = new THREE.InstancedMesh(new THREE.ConeGeometry(.08, .35, 4), mat(0xffffff, { flatShading: true }), 40);
+  const leaf = new THREE.Color(C.leaf), deep = new THREE.Color(C.limeDeep);
+  for (let i = 0; i < 40; i += 3) { // tufts of three blades
+    const [x, z] = spot();
+    for (let k = i; k < Math.min(i + 3, 40); k++) {
+      placeAt(blades, k, x + (rand() - .5) * .2, .17, z + (rand() - .5) * .2, (rand() - .5) * .5, rand() * 3, (rand() - .5) * .5);
+      blades.setColorAt(k, k % 2 ? leaf : deep);
+    }
+  }
+  const flowers = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 6, 4), mat(0xffffff), 16);
+  const lime = new THREE.Color(C.lime), white = new THREE.Color(C.white);
+  for (let i = 0; i < 16; i++) {
+    const [x, z] = spot();
+    placeAt(flowers, i, x, .12, z);
+    flowers.setColorAt(i, i % 2 ? lime : white);
+  }
+  return [blades, flowers];
+}
+// Behind the back wall: the leaves show through the window and over the wall, but stay out of the sunlight's
+// way to the window (it comes from the back, slightly from the right).
+export function tree() {
+  const branch = cyl(.12, .16, 1.6, C.ink2);
+  branch.geometry.translate(0, .8, 0); // base at its origin, so it leans from the trunk
+  branch.position.set(0, 2.2, 0);
+  branch.rotation.z = .6;
+  const g = part(-2.2, GRASS_Y, -7.0, cyl(.18, .26, 2.8, C.ink2), branch);
+  for (const [x, y, z, r, color] of [[-1.1, 3.2 - GRASS_Y, .1, 1.1, C.leaf], [-2.0, 5.0 - GRASS_Y, -.4, 1.3, C.limeDeep], [-.4, 3.9 - GRASS_Y, -.8, 1.0, C.leaf]]) {
+    const m = shade(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat(color, { flatShading: true })));
+    m.position.set(x, y, z);
+    m.rotation.set(x, z, y);
+    g.add(m);
+  }
+  return g;
+}
+// The movable yard things are built around their own feet; room.js puts them where MOVABLES says.
+export function bench() {
+  const g = part(0, GRASS_Y, 0);
+  for (const [x, z] of [[.22, -.75], [.22, .75], [-.22, -.75], [-.22, .75]]) g.add(box(.08, .45, .08, C.ink, x, 0, z, .02));
+  for (const x of [-.2, 0, .2]) g.add(box(.17, .05, 1.8, C.white, x, .45, 0, .02));
+  for (const z of [-.75, .75]) g.add(box(.06, .55, .06, C.ink, -.3, .45, z, .02));
+  for (const y of [.62, .82]) g.add(box(.05, .14, 1.8, C.white, -.3, y, 0, .02));
+  return g;
+}
+export function bike() {
+  const rod = (x1, y1, x2, y2, color = C.lime) => {
+    const r = box(Math.hypot(x2 - x1, y2 - y1), .06, .06, color, (x1 + x2) / 2, (y1 + y2) / 2 - .03, 0, .02);
+    r.rotation.z = Math.atan2(y2 - y1, x2 - x1);
+    return r;
+  };
+  const wheel = x => {
+    const w = shade(new THREE.Mesh(new THREE.TorusGeometry(.42, .045, 8, 28), mat(C.ink)));
+    w.position.set(x, .45, 0);
+    return w;
+  };
+  const frame = part(0, 0, 0, wheel(-.62), wheel(.62),
+    rod(0, .45, -.22, .95), rod(-.22, .95, .48, .98), rod(0, .45, .48, .98), rod(0, .45, -.62, .45), rod(-.22, .95, -.62, .45),
+    rod(.48, .98, .62, .45, C.ink), rod(.48, .98, .5, 1.12, C.ink),
+    box(.26, .06, .14, C.ink, -.25, .98, 0, .02), box(.06, .06, .5, C.ink, .5, 1.1, 0, .02), box(.3, .22, .38, C.white, .78, .9, 0, .03));
+  frame.rotation.x = 6 * DEG; // leaning on its stand
+  const g = part(0, GRASS_Y, 0, frame);
+  g.rotation.y = -.5;
+  return g;
+}
+export function gardenLamp() { // at the garden-lamp spot in OBSTACLES
+  return part(6.9, GRASS_Y, 6.9, cyl(.05, .06, 2.4, C.ink, 0, 0, 0, 10), box(.28, .36, .28, C.white, 0, 2.4, 0, .04), cyl(.04, .24, .16, C.lime, 0, 2.76, 0, 4));
+}
+export function flowerPot() {
+  const bush = shade(new THREE.Mesh(new THREE.IcosahedronGeometry(.38, 0), mat(C.leaf, { flatShading: true })));
+  bush.position.y = .7;
+  return part(0, GRASS_Y, 0, cyl(.3, .22, .45, C.white), cyl(.28, .28, .04, C.ink, 0, .43, 0), bush,
+    ball(.07, C.lime, .2, .88, .18), ball(.07, C.white, -.22, .8, .1), ball(.07, C.lime, .05, 1.02, -.2));
+}
+// A standing menu board: two panels leaning together like an A, the menu on both sides.
+export function aBoard(tex) {
+  const g = part(0, GRASS_Y, 0);
+  for (const s of [1, -1]) {
+    const face = picture(.74, .64, tex, 0, .82, .035 * s, 'z');
+    if (s < 0) face.rotation.y = Math.PI;
+    const panel = part(0, 0, .3 * s, box(.84, 1.2, .05, C.ink, 0, 0, 0, .02), face);
+    panel.rotation.x = -.25 * s;
+    g.add(panel);
+  }
+  g.rotation.y = .5;
+  return g;
+}
+// Lime frame in the left wall's door hole, and the door standing open straight out into the yard
+// (hinged at z 3.3 on the outside, as OBSTACLES has it).
+export function door() {
+  const hinge = part(-5.3, 0, 3.3, box(.08, 2.8, 1.25, C.ink, -.04, 0, .625, .03), ball(.06, C.lime, .04, 1.3, 1.08));
+  hinge.rotation.y = -Math.PI / 2;
+  return part(0, 0, 0, hinge, box(.36, 2.9, .08, C.lime, -5.15, 0, 3.34, .02), box(.36, 2.9, .08, C.lime, -5.15, 0, 4.56, .02),
+    box(.36, .08, 1.3, C.lime, -5.15, 2.86, 3.95, .02));
+}
+// Outside the back wall: a lime canopy over the window, sloping away from the wall, and a lamp.
+export function canopy() {
+  const g = part(-1.6, 5.35, -5.75, box(2.8, .08, .9, C.lime, 0, -.04, 0, .02), box(2.84, .14, .06, C.ink, 0, -.1, -.45, .02));
+  g.rotation.x = -14 * DEG;
+  return g;
+}
+export function wallLamp() {
+  return part(.6, 4.4, -5.4, box(.12, .2, .06, C.ink, 0, -.1, .07, .02), box(.05, .05, .32, C.ink, 0, .05, -.1, .01), ball(.17, C.white, 0, -.05, -.3));
 }

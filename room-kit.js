@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 export const C = {
   wall: 0xf4f4ee, floor: 0x2b3024, ink: 0x22261b, ink2: 0x3a3f31, lime: 0xd2ff3a, limeDeep: 0x9cbf1e,
-  white: 0xfbfbf7, khaki: 0xb5b69c, steel: 0xc7cac0, leaf: 0x7f9f2b,
+  white: 0xfbfbf7, khaki: 0xb5b69c, steel: 0xc7cac0, leaf: 0x7f9f2b, grass: 0x8c9a4b,
 };
 export const DEG = Math.PI / 180;
 

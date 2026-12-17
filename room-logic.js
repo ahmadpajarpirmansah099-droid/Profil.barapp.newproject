@@ -21,3 +21,34 @@ export function dropWindow(i, n) {
 }
 // Height above the landing spot while falling (u: 0 → 1), speeding up like a real fall.
 export const dropHeight = u => DROP_FROM * (1 - clamp01(u) ** 2);
+/* ---------- Floor plan (x/z), the one source for where things stand on the ground ---------- */
+export const ISLAND = { x0: -8.2, x1: 8.2, z0: -8.2, z1: 8.2 };
+export const SLAB = { x0: -5.3, x1: 5.0, z0: -5.3, z1: 5.0 }; // the room's floor
+export const GRASS_Y = -.48;                                   // top of the grass; the room's floor is at y 0
+// Footprints of the things a visitor can carry around, where they start.
+export const MOVABLES = {
+  stoolA: { x: -2.45, z: -3.0, r: .48 }, stoolB: { x: -2.45, z: -1.0, r: .48 },
+  chair: { x: 2.0, z: -2.55, r: .7 }, plant: { x: 4.15, z: -2.3, r: .55 },
+  bench: { x: -7.2, z: .4, r: .95 }, bike: { x: 6.6, z: -6.5, r: .9 },
+  potA: { x: 6.5, z: 2.0, r: .36 }, potB: { x: 6.7, z: 3.3, r: .36 }, potC: { x: -6.3, z: 2.2, r: .36 },
+  aBoard: { x: -6.1, z: 6.6, r: .55 },
+};
+// What stays put.
+export const OBSTACLES = [
+  { x0: -5.3, x1: -3.15, z0: -5.3, z1: 1.8 }, // bar counter
+  { x0: .35, x1: 4.45, z0: -5.3, z1: -3.3 },  // desk
+  { x: 1.1, z: 1.2, r: .8 },                   // coffee table
+  { x0: -5.3, x1: -5.0, z0: -5.3, z1: 3.3 },  // left wall, behind the door
+  { x0: -5.3, x1: -5.0, z0: 4.6, z1: 5.05 },  // left wall, in front of the door
+  { x0: -5.3, x1: 5.05, z0: -5.3, z1: -5.0 }, // back wall
+  { x0: -6.6, x1: -5.3, z0: 3.2, z1: 3.4 },   // the door, open outward
+  { x: -2.2, z: -7.0, r: .45 },                // tree trunk
+  { x: 6.9, z: 6.9, r: .25 },                  // garden lamp
+];
+export const PATH = [[-5.9, 3.95], [-6.6, 4.4], [-7.0, 5.1], [-7.2, 5.9], [-7.25, 6.8], [-7.2, 7.7]]; // stepping stones to the door
+// How deep footprint a = {x, z, r} goes into b, a circle {x, z, r} or a box {x0, x1, z0, z1}. Above 0 means they hit.
+export function overlap(a, b) {
+  if ('r' in b) return a.r + b.r - Math.hypot(a.x - b.x, a.z - b.z);
+  if (a.x > b.x0 && a.x < b.x1 && a.z > b.z0 && a.z < b.z1) return a.r + Math.min(a.x - b.x0, b.x1 - a.x, a.z - b.z0, b.z1 - a.z);
+  return a.r - Math.hypot(a.x - clamp(a.x, b.x0, b.x1), a.z - clamp(a.z, b.z0, b.z1));
+}

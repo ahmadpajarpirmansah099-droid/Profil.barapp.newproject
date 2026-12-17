@@ -4,10 +4,12 @@
 // screen (SHOTS). Five objects link to their sections (canvas click or the HTML hotspots), a few others
 // react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
-import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight } from './room-logic.js?v=1';
-import { C, DEG, mat, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
+import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight,
+  GRASS_Y, MOVABLES, PATH } from './room-logic.js?v=1';
+import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
 import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
-  desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc } from './room-props.js?v=1';
+  desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc,
+  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp } from './room-props.js?v=1';
 
 /* ---------- Camera tour ---------- */
 // What the camera looks at while each section is on screen. r: half the size of the area to frame
@@ -100,6 +102,10 @@ export async function mountRoom({ reduceMotion }) {
 
   const { leftWall, backWall, trims } = walls();
   world.add(leftWall, backWall, trims);
+  // The grass island grows out from under the cube; its stones, grass and flowers sit on it (decor, at GRASS_Y).
+  const isle = island(), decor = part(0, GRASS_Y, 0, stonePath(PATH), ...grassTufts());
+  isle.add(decor);
+  world.add(isle);
   // Invisible ground that only shows shadows, so the floating cube sits on something.
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: .12 }));
   ground.rotation.x = -Math.PI / 2;
@@ -111,6 +117,11 @@ export async function mountRoom({ reduceMotion }) {
   const machine = espressoMachine(), lap = laptop(screenTexture()), apronObj = apron(tagTexture());
   const notes = notebook(notesTexture()), sign = openSign(signTexture());
   const stoolA = stool(-3.0), stoolB = stool(-1.0), seat = chair(), pot = plant(), mill = grinder();
+  const menuTex = menuTexture();
+  // Everything a visitor can carry around, by its MOVABLES name, standing where MOVABLES says.
+  const movable = { stoolA, stoolB, chair: seat, plant: pot, bench: bench(), bike: bike(),
+    potA: flowerPot(), potB: flowerPot(), potC: flowerPot(), aBoard: aBoard(menuTex) };
+  for (const [name, obj] of Object.entries(movable)) obj.position.set(MOVABLES[name].x, obj.position.y, MOVABLES[name].z);
   // [object, section id, hotspot anchor in the object's own coordinates]
   const nav = [[apronObj, 'tentang', [0, 1.95, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
     [notes, 'sehari-hari', [0, .3, 0]], [lap, 'barapp', [0, 1.35, -.4]], [sign, 'kontak', [0, .62, .05]]];
@@ -118,15 +129,18 @@ export async function mountRoom({ reduceMotion }) {
     Object.assign(obj.userData, { href: '#' + id, spot: id, anchor: new THREE.Vector3(...a) });
     spots.get(id)?.addEventListener('click', () => { obj.userData.hit = performance.now() / 1000; });
   }
-  const pokes = new Map([[stoolA, 'spin'], [stoolB, 'spin'], [seat, 'spin'], [pot, 'wiggle'], [mill, 'wiggle']]);
+  const { bench: benchObj, bike: bikeObj, potA, potB, potC, aBoard: board } = movable;
+  const pokes = new Map([[stoolA, 'spin'], [stoolB, 'spin'], [seat, 'spin'], [pot, 'wiggle'], [mill, 'wiggle'],
+    ...[benchObj, bikeObj, potA, potB, potC, board].map(obj => [obj, 'wiggle'])]);
   const clickable = [...nav.map(([obj]) => obj), ...pokes.keys()];
   const clockObj = clock();
   // [object, how it arrives], in the order they arrive: 'drop' falls from above, 'grow' scales up in place.
   const items = [
-    barCounter(), desk(), shelves(), menuBoard(menuTexture()), windowFrame(), apronObj,
+    barCounter(), desk(), shelves(), menuBoard(menuTex), windowFrame(), apronObj,
     posters(posterLime(), posterInk()), sign, clockObj, machine, mill, cupsAndBags(), lamps, stoolA, stoolB, lap,
     deskThings(), seat, rugAndTable(), notes, pot,
   ].map(obj => [obj, 'drop']);
+  items.push([tree(), 'grow'], ...[benchObj, bikeObj, gardenLamp(), potA, potB, potC, board, door(), canopy(), wallLamp()].map(obj => [obj, 'drop']));
   for (const [obj] of items) { obj.userData.base = obj.position.y; obj.userData.rot = obj.rotation.y; world.add(obj); }
   trims.visible = false;
 
@@ -162,7 +176,7 @@ export async function mountRoom({ reduceMotion }) {
   isoCam.lookAt(isoTarget);
   isoCam.updateMatrixWorld();
   const corners = [];
-  for (const x of [-5.3, 5]) for (const y of [-.5, H + .1]) for (const z of [-5.3, 5]) corners.push(new THREE.Vector3(x, y, z));
+  for (const x of [-8.35, 8.35]) for (const y of [-1.7, H + .1]) for (const z of [-8.35, 8.35]) corners.push(new THREE.Vector3(x, y, z));
   let layout;
   const cam = {};
 
@@ -357,6 +371,11 @@ export async function mountRoom({ reduceMotion }) {
       wall.visible = s > .002;
       wall.scale.y = Math.max(s, .002);
     }
+    // The island spreads out from under the landing cube, then its grass, flowers and stones pop up.
+    const gr = easeBack(span(ot, ...OPEN.grass));
+    isle.visible = ot >= OPEN.grass[0];
+    isle.scale.set(lerp(.12, 1, gr), 1, lerp(.12, 1, gr));
+    decor.scale.y = Math.max(gr, .001);
     // Furniture falls in one piece at a time and squashes as it lands. Later a hover lifts it, and a click
     // squashes the nav objects and spins or wiggles the pokes.
     const fin = span(ot, ...OPEN.finale);

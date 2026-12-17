@@ -97,9 +97,11 @@ export function clock() {
     h.rotation.x = -angle;
     return h;
   };
-  return part(-4.94, 4.6, 3.3, face, rim,
-    hand(.24, ((now.getHours() % 12) + now.getMinutes() / 60) / 12 * Math.PI * 2, C.ink),
-    hand(.34, now.getMinutes() / 60 * Math.PI * 2, C.lime));
+  const angles = [((now.getHours() % 12) + now.getMinutes() / 60) / 12 * Math.PI * 2, now.getMinutes() / 60 * Math.PI * 2];
+  const hands = [hand(.24, angles[0], C.ink), hand(.34, angles[1], C.lime)];
+  const g = part(-4.94, 4.6, 3.3, face, rim, ...hands);
+  Object.assign(g.userData, { hands, angles }); // the opening winds the hands round to the time
+  return g;
 }
 // Pajar's apron on a hook past the end of the counter. Built facing +z, then turned to face the room.
 export function apron(tagTex) {
@@ -151,6 +153,7 @@ export function laptop(tex) {
   hinge.add(screen);
   hinge.rotation.x = -.26;
   g.add(hinge);
+  g.userData.screen = screen; // the opening boots it
   return g;
 }
 export function deskThings() {

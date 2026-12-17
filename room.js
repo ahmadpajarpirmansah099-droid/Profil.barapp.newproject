@@ -1,10 +1,10 @@
-// Pajar's room in 3D. While the intro scrolls, a cube unfolds into the room (coffee bar on the
-// left wall, Barapp desk on the back wall); script.js writes that progress to --p on the intro.
-// After the intro the room stays fixed behind the page and the camera moves to the object of the
-// section on screen (SHOTS). Five objects link to their sections (canvas click or the HTML
-// hotspots), a few others react when clicked, and the room can be dragged to turn it.
+// Pajar's room in 3D. The intro shows a closed cube; a click on it (or the "Buka ruangan" button, or the
+// first scroll) unfolds it into the room: coffee bar on the left wall, Barapp desk on the back wall.
+// After that the room stays fixed behind the page and the camera moves to the object of the section on
+// screen (SHOTS). Five objects link to their sections (canvas click or the HTML hotspots), a few others
+// react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
-import { clamp, lerp, easeOut, easeBack, span } from './room-logic.js?v=1';
+import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight } from './room-logic.js?v=1';
 import { C, DEG, mat, font, menuTexture, screenTexture, posterLime, posterInk, skyTexture, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
 import { H, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
   desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook } from './room-props.js?v=1';
@@ -23,9 +23,10 @@ const ISO_DIR = new THREE.Vector3(1, .86, 1).normalize();
 const KEYS = ['x', 'y', 'z', 'logT', 'az', 'el', 'ax', 'ay'];
 
 /* ---------- Mount ---------- */
-export async function mountRoom({ intro, reduceMotion }) {
+export async function mountRoom({ reduceMotion }) {
   const root = document.documentElement;
   const holder = document.querySelector('.room-canvas');
+  const openBtn = document.querySelector('.room-open');
   const spots = new Map([...document.querySelectorAll('.spot')].map(s => [s.dataset.spot, s]));
   const stops = [...document.querySelectorAll('.room-intro ~ section[id]')];
   // Canvas textures draw text once, so the page fonts must be loaded first.
@@ -67,6 +68,22 @@ export async function mountRoom({ intro, reduceMotion }) {
   const slab = new THREE.Mesh(slabGeo, [mat(C.ink), mat(C.ink), slabTop, mat(C.ink), slabFront, mat(C.ink)]);
   slab.receiveShadow = slab.castShadow = true;
   world.add(slab);
+  // A thin frame of light in the lid's seam while the pointer is on the closed cube. It lives in the slab's
+  // unit box (y -1..0), so it follows the cube's size.
+  const crackMat = new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+  const crack = new THREE.Group();
+  for (const [w, d, x, z] of [[1.02, .012, 0, .505], [1.02, .012, 0, -.505], [.012, 1.02, .505, 0], [.012, 1.02, -.505, 0]]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, .016, d), crackMat);
+    bar.position.set(x, -.12, z);
+    crack.add(bar);
+  }
+  crack.visible = false;
+  slab.add(crack);
+  // Clicks anywhere around the closed cube count: an invisible ball bigger than the cube (rays still hit it).
+  const cubeHit = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 8), new THREE.MeshBasicMaterial());
+  cubeHit.position.set(0, 2.8, 0);
+  cubeHit.visible = false;
+  cubeHit.updateMatrixWorld();
   const floorColor = new THREE.Color(C.floor), cubeColor = new THREE.Color(C.lime);
   const inkColor = new THREE.Color(C.ink), whiteColor = new THREE.Color(C.white);
 
@@ -92,13 +109,13 @@ export async function mountRoom({ intro, reduceMotion }) {
   }
   const pokes = new Map([[stoolA, 'spin'], [stoolB, 'spin'], [seat, 'spin'], [pot, 'wiggle'], [mill, 'wiggle']]);
   const clickable = [...nav.map(([obj]) => obj), ...pokes.keys()];
-  // [object, progress at which it starts popping in]
+  const clockObj = clock();
+  // [object, how it arrives], in the order they arrive: 'drop' falls from above, 'grow' scales up in place.
   const items = [
-    [barCounter(), .38], [desk(), .42], [shelves(), .46], [menuBoard(menuTexture()), .48], [windowFrame(skyTexture()), .5],
-    [apronObj, .51], [posters(posterLime(), posterInk()), .52], [sign, .53], [clock(), .54], [machine, .56], [mill, .59],
-    [cupsAndBags(), .61], [stoolA, .63], [stoolB, .65], [lap, .66], [deskThings(), .68], [seat, .7], [rugAndTable(), .71],
-    [notes, .73], [pot, .74],
-  ];
+    barCounter(), desk(), shelves(), menuBoard(menuTexture()), windowFrame(skyTexture()), apronObj,
+    posters(posterLime(), posterInk()), sign, clockObj, machine, mill, cupsAndBags(), stoolA, stoolB, lap,
+    deskThings(), seat, rugAndTable(), notes, pot,
+  ].map(obj => [obj, 'drop']);
   for (const [obj] of items) { obj.userData.base = obj.position.y; obj.userData.rot = obj.rotation.y; world.add(obj); }
   trims.visible = false;
 
@@ -109,6 +126,22 @@ export async function mountRoom({ intro, reduceMotion }) {
     machine.add(s);
     return s;
   });
+  // Dust puffs where things land: a small pool, each new puff takes the oldest ball.
+  const puffGeo = new THREE.SphereGeometry(.2, 10, 8);
+  const puffs = Array.from({ length: 16 }, () => {
+    const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    m.userData.t0 = -9;
+    m.visible = false;
+    scene.add(m);
+    return m;
+  });
+  let nextPuff = 0;
+  function puff(x, y, z, size) {
+    const m = puffs[nextPuff];
+    nextPuff = (nextPuff + 1) % puffs.length;
+    m.position.set(x, y + .1, z);
+    Object.assign(m.userData, { t0: performance.now() / 1000, size });
+  }
 
   /* ---------- Camera: orthographic, its state glides between shots ---------- */
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);
@@ -145,10 +178,13 @@ export async function mountRoom({ intro, reduceMotion }) {
       ax: wide ? .7 : .5, ay: wide ? .5 : .28, zoneW: wide ? .5 : .9, zoneH: wide ? .8 : .38,
       overview: { x: c.x, y: c.y, z: c.z, logT: Math.log(T), az: 45, el: Math.asin(ISO_DIR.y) / DEG, ax: wide ? .67 : .5, ay: topBand + avail / 2 },
     };
+    // The closed cube gets its own, much closer framing, in the spot where the room will appear.
+    const Tc = Math.max(2 * 2.6 / (avail * .8), 2 * 2.6 / ((wide ? .5 : .9) * aspect));
+    layout.closed = { ...layout.overview, x: 0, y: 2.8, z: 0, logT: Math.log(Tc) };
   }
   function shotFor(id) {
     const s = SHOTS[id];
-    if (!s) return layout.overview;
+    if (!s) return id === 'closed' ? layout.closed : layout.overview;
     const T = Math.max(2 * s.r / layout.zoneH, 2 * s.r / (layout.zoneW * layout.aspect));
     return { x: s.target[0], y: s.target[1], z: s.target[2], logT: Math.log(T), az: s.az, el: s.el, ax: layout.ax, ay: layout.ay };
   }
@@ -181,21 +217,32 @@ export async function mountRoom({ intro, reduceMotion }) {
   const ndc = new THREE.Vector2();
   const look = { x: 0, y: 0 }, shownLook = { x: 0, y: 0 };
   let hovered = null, built = false, dragAz = 0, drag = null, dragged = false, dirty = true;
+  let cubeHover = false, openAt = null; // openAt: when the cube was clicked (seconds), null while closed
 
-  function pick(e) {
+  function aim(e) {
     const r = holder.getBoundingClientRect();
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
     ray.setFromCamera(ndc, camera);
+  }
+  function pick(e) {
+    aim(e);
     // Hit-test the whole room so a counter in front of a stool blocks the stool.
     let o = ray.intersectObject(world, true)[0]?.object;
     while (o && !clickable.includes(o)) o = o.parent;
     return o ?? null;
   }
+  const pickCube = e => { aim(e); return ray.intersectObject(cubeHit).length > 0; };
   function setHover(obj) {
     if (hovered === obj) return;
     hovered = obj;
     holder.classList.toggle('is-hover', !!obj);
     for (const [id, s] of spots) s.classList.toggle('is-hot', !!obj && obj.userData.spot === id);
+  }
+  function setCubeHover(on) {
+    if (cubeHover === on) return;
+    cubeHover = on;
+    holder.classList.toggle('is-hover', on);
+    dirty = true;
   }
   holder.addEventListener('pointerdown', (e) => {
     if (built && e.button === 0) { drag = { x: e.clientX, az: dragAz, id: e.pointerId }; dragged = false; }
@@ -217,69 +264,131 @@ export async function mountRoom({ intro, reduceMotion }) {
       look.x = e.clientX / layout.width - .5;
       look.y = e.clientY / layout.height - .5;
     }
-    setHover(built ? pick(e) : null);
+    if (built) setHover(pick(e));
+    else setCubeHover(openAt === null && pickCube(e));
   });
   const endDrag = () => { drag = null; holder.classList.remove('is-dragging'); };
   holder.addEventListener('pointerup', endDrag);
   holder.addEventListener('pointercancel', () => { endDrag(); dragged = false; }); // a vertical swipe became a scroll
-  holder.addEventListener('pointerleave', () => { look.x = look.y = 0; setHover(null); });
+  holder.addEventListener('pointerleave', () => { look.x = look.y = 0; setHover(null); setCubeHover(false); });
   holder.addEventListener('click', (e) => {
     if (dragged) { dragged = false; return; }
-    const obj = built && pick(e);
+    if (!built) { if (openAt !== null || pickCube(e)) open(); return; } // while it opens, any click skips ahead
+    const obj = pick(e);
     if (!obj) return;
     obj.userData.hit = performance.now() / 1000;
     if (obj.userData.href) document.querySelector(obj.userData.href)?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' });
   });
 
-  /* ---------- Per frame: build progress p, object reactions, camera. Returns whether anything moved. ---------- */
-  let lastP = -1, snap = true, steamShot = false, shot = 'overview';
-  function update(p, t, dt) {
+  /* ---------- Opening: a click on the cube, the button, or the first scroll ---------- */
+  // The first call opens the room. A later one skips the rest of the opening, unless it comes so soon
+  // that it is the second click of a double-click.
+  function open() {
+    const now = performance.now() / 1000;
+    if (openAt === null) {
+      openAt = now;
+      setCubeHover(false);
+      if (openBtn) openBtn.hidden = true;
+      removeEventListener('scroll', onScroll);
+    } else if (now - openAt >= SKIP_AFTER && now - openAt < OPEN_END) {
+      openAt = now - OPEN_END;
+    }
+    dirty = true;
+  }
+  const onScroll = () => { if (openAt === null && scrollY > 20) open(); };
+  addEventListener('scroll', onScroll, { passive: true });
+  openBtn?.addEventListener('click', open);
+
+  /* ---------- Per frame: the opening, object reactions, camera. Returns whether anything moved. ---------- */
+  let snap = true, steamShot = false, shot = 'closed', cubeLanded = false;
+  const box3 = new THREE.Box3();
+  function update(t, dt) {
     const still = reduceMotion.matches;
-    let moving = p !== lastP;
-    lastP = p;
-    // 0 – .32: the cube turns and flattens into the floor slab; .27 – .4: walls rise;
-    // .38 – .81: furniture pops in (items list); past .8 the room counts as built (title, hotspots, steam).
-    const morph = easeOut(span(p, .12, .32));
-    const bob = still ? 0 : Math.sin(t * 1.6) * .12 * (1 - morph);
+    const ot = openAt === null ? -1 : t - openAt; // seconds since the click; -1 while the cube is closed
+    let moving = ot >= 0 && ot < OPEN_END + 1;
+    // The cube bobs while closed, crouches, jumps with a spin, lands with a squash and spreads into the floor slab.
+    const bob = still ? 0 : Math.sin(t * 1.6) * .12 * (1 - span(ot, ...OPEN.crouch));
     if (bob) moving = true;
-    slab.scale.set(lerp(2.2, 10.3, morph), lerp(2.2, .5, morph), lerp(2.2, 10.3, morph));
-    slab.position.set(lerp(0, -.15, morph), lerp(3.9, 0, morph) + bob, lerp(0, -.15, morph));
-    slab.rotation.y = -Math.PI * 1.5 * (1 - easeOut(span(p, 0, .32)));
-    slabTop.color.lerpColors(cubeColor, floorColor, span(p, .2, .32));
-    slabFront.color.lerpColors(whiteColor, inkColor, span(p, .2, .32));
-    ground.material.opacity = .12 * (1 - morph); // the floating cube needs a shadow under it, the room does not
-    trims.visible = morph > .98;
-    for (const [wall, a] of [[leftWall, .27], [backWall, .31]]) {
-      const s = easeBack(span(p, a, a + .09));
+    const j = span(ot, ...OPEN.jump), sp = span(ot, ...OPEN.spread);
+    const crouch = easeOut(span(ot, ...OPEN.crouch)) * (1 - span(ot, OPEN.jump[0], OPEN.jump[0] + .12));
+    const squash = .25 * crouch + .22 * Math.sin(Math.PI * span(ot, ...OPEN.land));
+    const side = lerp(2.2, 10.3, easeBack(sp)) * (1 + squash / 2), tall = lerp(2.2, .5, easeOut(sp)) * (1 - squash);
+    const bottom = lerp(1.7, -.5, j) + 9.6 * j * (1 - j) + bob; // up in an arc, then down onto the ground
+    slab.scale.set(side, tall, side);
+    slab.position.set(lerp(0, -.15, sp), bottom + tall, lerp(0, -.15, sp));
+    slab.rotation.y = -Math.PI * (1.5 + 2.5 * easeOut(j)); // ends at -4π, square with the room
+    slab.rotation.z = cubeHover && !still ? Math.sin(t * 38) * .025 : 0; // trembles under the pointer
+    if (cubeHover && !still) moving = true;
+    slabTop.color.lerpColors(cubeColor, floorColor, sp);
+    slabFront.color.lerpColors(whiteColor, inkColor, sp);
+    ground.material.opacity = .12 * (1 - sp); // the floating cube needs a shadow under it, the room does not
+    trims.visible = sp >= 1;
+    if (ot >= OPEN.land[0] && !cubeLanded) {
+      cubeLanded = true;
+      // No dust when the landing was skipped over (a second click jumps to the end).
+      if (!still && ot - OPEN.land[0] < .2) for (const [x, z] of [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4], [1, 1], [-1, -1]]) puff(x, -.45, z, 1.4);
+    }
+    const glow = cubeHover ? .9 : 0; // light in the lid's seam
+    crackMat.opacity = Math.abs(glow - crackMat.opacity) < .01 ? glow : crackMat.opacity + (glow - crackMat.opacity) * .25;
+    crack.visible = crackMat.opacity > 0;
+    if (crackMat.opacity !== glow) moving = true;
+    for (const [wall, beat] of [[leftWall, OPEN.wallL], [backWall, OPEN.wallB]]) {
+      const s = easeBack(span(ot, ...beat));
       wall.visible = s > .002;
       wall.scale.y = Math.max(s, .002);
     }
-    // Pop-in scale, hover lift, and the reaction to a click: nav objects squash, pokes spin or wiggle.
-    for (const [obj, a] of items) {
-      const d = obj.userData, grow = easeBack(span(p, a, a + .07)), s = Math.max(grow, .002);
-      const since = t - (d.hit ?? -9), live = !still && since < 1.2, kind = pokes.get(obj);
-      const squash = live && !kind ? .16 * Math.sin(since * 16) * Math.exp(-since * 5) : 0;
-      obj.visible = grow > .002;
-      obj.scale.set(s * (1 - squash / 2), s * (1 + squash), s * (1 - squash / 2));
-      obj.rotation.y = d.rot + (live && kind === 'spin' ? Math.PI * 2 * easeOut(Math.min(1, since / .9)) : 0);
-      obj.rotation.z = live && kind === 'wiggle' ? Math.sin(since * 24) * .14 * Math.exp(-since * 4) : 0;
-      const y = d.base + (obj === hovered ? .16 : 0);
-      if (live || Math.abs(y - obj.position.y) > .001) moving = true;
-      obj.position.y += (y - obj.position.y) * (still ? 1 : .2);
-    }
-    built = p > .8;
+    // Furniture falls in one piece at a time and squashes as it lands. Later a hover lifts it, and a click
+    // squashes the nav objects and spins or wiggles the pokes.
+    const fin = span(ot, ...OPEN.finale);
+    items.forEach(([obj, kind], i) => {
+      const d = obj.userData, [s, e] = dropWindow(i, items.length), u = span(ot, s, e), down = ot - e;
+      if (down >= 0 && !d.landed) {
+        d.landed = true;
+        if (kind === 'drop' && !still && down < .2) {
+          box3.setFromObject(obj);
+          puff((box3.min.x + box3.max.x) / 2, box3.min.y, (box3.min.z + box3.max.z) / 2, clamp(box3.max.x - box3.min.x, .6, 1.6));
+        }
+      }
+      const fall = kind === 'drop' ? dropHeight(u) : 0, grow = kind === 'grow' ? Math.max(easeBack(u), .002) : 1;
+      const bump = kind === 'drop' && !still && down >= 0 && down < 1 ? -.22 * Math.sin(down * 18) * Math.exp(-down * 7) : 0;
+      const since = t - (d.hit ?? -9), live = !still && since < 1.2, poke = pokes.get(obj);
+      const sq = bump + (live && !poke ? .16 * Math.sin(since * 16) * Math.exp(-since * 5) : 0);
+      obj.visible = ot >= s;
+      obj.scale.set(grow * (1 - sq / 2), grow * (1 + sq), grow * (1 - sq / 2));
+      obj.rotation.y = d.rot + (live && poke === 'spin' ? Math.PI * 2 * easeOut(Math.min(1, since / .9)) : 0)
+        + (obj === sign ? Math.PI * (1 - easeBack(fin)) : 0); // the BUKA sign flips to the front at the end
+      obj.rotation.z = live && poke === 'wiggle' ? Math.sin(since * 24) * .14 * Math.exp(-since * 4) : 0;
+      const y = d.base + fall + (obj === hovered ? .16 : 0);
+      if (live || bump || Math.abs(y - obj.position.y) > .001) moving = true;
+      obj.position.y = fall ? y : obj.position.y + (y - obj.position.y) * (still ? 1 : .2);
+    });
+    // Finale: the clock hands race round to the time, the laptop boots (black, a white flash, Barapp).
+    const [hourHand, minuteHand] = clockObj.userData.hands, [ha, ma] = clockObj.userData.angles;
+    hourHand.rotation.x = -ha * easeOut(fin);
+    minuteHand.rotation.x = -(ma + Math.PI * 4) * easeOut(fin);
+    lap.userData.screen.material.color.setScalar(fin < .2 ? 0 : fin < .35 ? 2.5 : 1);
+    built = ot >= BUILT_AT;
     root.classList.toggle('is-built', built);
+    root.classList.toggle('is-opening', ot >= 0 && !built);
     if (!built) setHover(null);
-    shot = built ? activeStop() : 'overview';
+    shot = built ? activeStop() : ot < OPEN.jump[0] ? 'closed' : 'overview';
 
-    const puff = built && !still;
-    steamShot = puff && (shot === 'overview' || shot === 'perjalanan'); // the machine is in frame
+    const steaming = built && !still;
+    steamShot = steaming && (shot === 'overview' || shot === 'perjalanan'); // the machine is in frame
     steam.forEach((s) => {
       const u = (t * .45 + s.userData.phase) % 1;
       s.position.set(.8, .32 + u * .9, -.32 + Math.sin((u + s.userData.phase) * 6) * .05);
       s.scale.setScalar(.6 + u * 1.2);
-      s.material.opacity = puff ? Math.sin(u * Math.PI) * .55 : 0;
+      s.material.opacity = steaming ? Math.sin(u * Math.PI) * .55 : 0;
     });
+    for (const m of puffs) {
+      const a = (t - m.userData.t0) / .5;
+      m.visible = a < 1;
+      if (!m.visible) continue;
+      moving = true;
+      m.scale.setScalar(m.userData.size * lerp(1, 2.4, easeOut(a)));
+      m.material.opacity = .6 * (1 - a);
+    }
 
     // Camera: glide toward the shot of the section on screen (a cut with reduced motion).
     const goal = shotFor(shot);
@@ -331,8 +440,7 @@ export async function mountRoom({ intro, reduceMotion }) {
     const t = now / 1000, dt = Math.min(.1, t - last);
     last = t;
     if (!layout || document.body.classList.contains('menu-open')) return; // no size yet, or the menu covers the screen
-    const p = parseFloat(intro.style.getPropertyValue('--p')) || 0;
-    const moving = update(p, t, dt);
+    const moving = update(t, dt);
     const steamDue = steamShot && t - lastFrame > .04;
     if (!moving && !steamDue && !dirty) return;
     dirty = false;
@@ -344,7 +452,16 @@ export async function mountRoom({ intro, reduceMotion }) {
   }
   new ResizeObserver(() => { fit(); dirty = true; }).observe(holder);
   fit();
+  // Compile every material up front (compile skips hidden objects), so the opening does not stall each time a
+  // new kind of object first shows up. The first update() hides them again.
+  for (const o of [leftWall, backWall, trims, ...items.map(([obj]) => obj)]) o.visible = true;
+  renderer.compile(scene, camera);
+  if (reduceMotion.matches) { open(); openAt -= OPEN_END; } // reduced motion: the room is simply there
+  if (openBtn) openBtn.hidden = openAt !== null;
+  onScroll(); // arrived already scrolled down, e.g. at #kontak
   requestAnimationFrame(tick);
   holder.classList.add('is-ready');
   root.classList.add('has-3d');
+  // has-3d moves every section, so the browser's jump to a #section link landed somewhere else: jump again.
+  if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
 }

@@ -15,7 +15,7 @@
   <title>Ahmad Pajar — Barista &amp; AI Enthusiast</title>
   <!-- Set before first paint so the scroll-built 3D intro never flashes its no-JS layout. -->
   <script>document.documentElement.classList.add('js')</script>
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
   <!-- three.js for the 3D room (room.js). three.module.min.js imports the unminified three.core.js
        (284 KB gzip); the last entry swaps in the minified core (104 KB). -->
   <script type="importmap">{ "imports": {
@@ -23,7 +23,7 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
     "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js"
   } }</script>
-  <script src="script.js?v=15" defer></script>
+  <script src="script.js?v=16" defer></script>
   <script data-goatcounter="https://ahmadpajar.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body id="top">
@@ -47,18 +47,19 @@
     <p class="menu-foot"><a href="https://www.instagram.com/kvnsyst/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="mailto:ahmadpajarpirmansah099@gmail.com">Email</a></p>
   </nav>
 
-  <!-- The 3D room (room.js), fixed behind the page: it builds itself while the intro scrolls,
+  <!-- The 3D room (room.js), fixed behind the page: a cube that opens into the room when it is clicked,
        then the camera moves to the object of the section on screen. -->
   <div class="room-stage" aria-hidden="true"><div class="room-canvas"></div></div>
 
   <main id="main">
-    <!-- Tall intro: script.js writes its scroll progress to --p, room.js builds the room from it. -->
+    <!-- Intro: the closed cube and a hello; room.js opens the room (the button is for keyboards). -->
     <section class="room-intro" aria-labelledby="hero-title">
       <div class="room-sticky">
         <div class="room-hello">
           <p class="label">Halo, selamat datang</p>
           <p class="hello-big">Gua <em>Pajar</em>.</p>
-          <p class="hello-hint">Scroll pelan-pelan, gua ajak masuk ke ruangan gua <span aria-hidden="true">↓</span></p>
+          <p class="hello-hint">Klik kubusnya, gua ajak masuk ke ruangan gua</p>
+          <button class="btn room-open" type="button" hidden>Buka ruangan <span aria-hidden="true">→</span></button>
         </div>
         <div class="room-title">
           <p class="label">Barista &amp; AI Enthusiast</p>

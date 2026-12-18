@@ -44,7 +44,7 @@
   /* ---------- 3D room intro: room.js shows a closed cube and opens the room when it is clicked ---------- */
   if (document.querySelector('.room-intro')) {
     // No WebGL or the CDN is down: .no-3d turns the page back into a title screen and stacked sections.
-    import('./room.js?v=4')
+    import('./room.js?v=5')
       .then(m => m.mountRoom({ reduceMotion, menu: { set: setMenu, isOpen: () => menu.classList.contains('is-open') } }))
       .catch(() => document.documentElement.classList.add('no-3d'));
   }

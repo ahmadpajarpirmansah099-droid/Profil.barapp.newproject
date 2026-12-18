@@ -1,7 +1,7 @@
 // The page's sections as cards over the 3D room (room.js). The URL hash names the open card (#tentang … #kontak),
 // so links, Back and Forward work: opening one adds a single history entry, switching cards replaces it, and
 // closing goes back. room.js asks for a card (go), lets its thing in the room react, then shows it (reveal).
-import { CARDS, cardFromHash } from './room-logic.js?v=2';
+import { CARDS, cardFromHash } from './room-logic.js?v=3';
 
 export function mountCards({ onChange }) {
   const root = document.documentElement, section = id => document.getElementById(id);

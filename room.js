@@ -6,12 +6,12 @@
 import * as THREE from 'three';
 import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight,
   GRASS_Y, MOVABLES, PATH, turnToward, groundY, settle, carryTo, pressMode, HOLD_MS, REACT, BREW, BREW_END, brewAt, obstaclesFor,
-  zoomBy, pinchZoom } from './room-logic.js?v=2';
-import { mountCards } from './room-cards.js';
-import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
+  zoomBy, pinchZoom } from './room-logic.js?v=3';
+import { mountCards } from './room-cards.js?v=1';
+import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=2';
 import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
   desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc,
-  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp, LID, DOOR_ANGLE, SASH_OPEN } from './room-props.js?v=2';
+  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp, LID, DOOR_ANGLE, SASH_OPEN } from './room-props.js?v=3';
 
 /* ---------- Camera shots ---------- */
 // What the camera looks at while a card (or the menu) is open. r: half the size of the area to frame
@@ -31,7 +31,6 @@ const KEYS = ['x', 'y', 'z', 'logT', 'az', 'el', 'ax', 'ay'];
 
 /* ---------- Mount ---------- */
 export async function mountRoom({ reduceMotion, menu }) {
-  if (location.search.includes('slow')) await new Promise(r => setTimeout(r, 5000)); // TEMP-DEBUG: a slow load
   const root = document.documentElement;
   const holder = document.querySelector('.room-canvas');
   const openBtn = document.querySelector('.room-open'), intro = document.querySelector('.room-intro');
@@ -155,7 +154,6 @@ export async function mountRoom({ reduceMotion, menu }) {
   ].map(obj => [obj, 'drop']);
   items.push([tree(), 'grow'], ...[benchObj, bikeObj, gardenLamp(), potA, potB, potC, board, doorObj, canopy(), wallLamp()].map(obj => [obj, 'drop']));
   for (const [obj] of items) { obj.userData.base = obj.position.y; obj.userData.rot = obj.rotation.y; world.add(obj); }
-  window.__room = { lap, doorObj, win, machine, notes, sign, renderer, movable, get camera() { return camera; }, get zoom() { return zoom; }, get state() { return { dragged, drag: !!drag, press: !!press, carry: !!carry, card: cards.current(), want, hovered: hovered?.userData.spot ?? !!hovered }; }, pick: e => pick(e)?.userData.spot ?? null }; // TEMP-DEBUG
   trims.visible = false;
 
   // Steam from the cup under the group head, only once the room is built.

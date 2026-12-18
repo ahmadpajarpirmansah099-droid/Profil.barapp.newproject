@@ -1,8 +1,8 @@
 // Everything in the 3D room (room.js), built in room coordinates: the floor is 10.3 x 10.3 with its top at y 0,
 // the left wall stands at x -5.15 and the back wall at z -5.15.
 import * as THREE from 'three';
-import { C, DEG, mat, shade, box, cyl, part, pivot, picture } from './room-kit.js?v=1';
-import { lerp, overlap, ISLAND, SLAB, GRASS_Y, MOVABLES, OBSTACLES, PATH } from './room-logic.js?v=2';
+import { C, DEG, mat, shade, box, cyl, part, pivot, picture } from './room-kit.js?v=2';
+import { lerp, overlap, ISLAND, SLAB, GRASS_Y, MOVABLES, OBSTACLES, PATH } from './room-logic.js?v=3';
 
 export const H = 6.4; // wall height
 // The hole in the back wall (room coordinates); z is the wall's inside face.

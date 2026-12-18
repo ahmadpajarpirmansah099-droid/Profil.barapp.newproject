@@ -115,7 +115,7 @@ export async function mountRoom({ reduceMotion }) {
 
   // Objects. nav: a click (or its hotspot) goes to that section; pokes only react.
   const machine = espressoMachine(), lap = laptop(screenTexture()), apronObj = apron(tagTexture());
-  const notes = notebook(notesTexture()), sign = openSign(signTexture());
+  const notes = notebook(notesTexture()), sign = openSign(signTexture(), signTexture('TUTUP'));
   const stoolA = stool(-3.0), stoolB = stool(-1.0), seat = chair(), pot = plant(), mill = grinder();
   const menuTex = menuTexture(), win = windowFrame();
   // Everything a visitor can carry around, by its MOVABLES name, standing where MOVABLES says.
@@ -145,8 +145,10 @@ export async function mountRoom({ reduceMotion }) {
     posters(posterLime(), posterInk()), sign, clockObj, machine, mill, cupsAndBags(), lamps, stoolA, stoolB, lap,
     deskThings(), seat, rugAndTable(), notes, pot,
   ].map(obj => [obj, 'drop']);
-  items.push([tree(), 'grow'], ...[benchObj, bikeObj, gardenLamp(), potA, potB, potC, board, door(), canopy(), wallLamp()].map(obj => [obj, 'drop']));
+  const doorObj = door();
+  items.push([tree(), 'grow'], ...[benchObj, bikeObj, gardenLamp(), potA, potB, potC, board, doorObj, canopy(), wallLamp()].map(obj => [obj, 'drop']));
   for (const [obj] of items) { obj.userData.base = obj.position.y; obj.userData.rot = obj.rotation.y; world.add(obj); }
+  window.__room = { lap, doorObj, win, machine, notes, sign, renderer }; // TEMP-DEBUG
   trims.visible = false;
 
   // Steam from the cup under the group head, only once the room is built.

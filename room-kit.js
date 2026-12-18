@@ -119,11 +119,11 @@ export function tagTexture() {
     g.fillStyle = '#22261b'; g.font = font(700, 54, '--display'); g.textAlign = 'center'; g.fillText('PAJAR', w / 2, 68);
   });
 }
-export function signTexture() {
+export function signTexture(word = 'BUKA') {
   return canvasTex(256, 112, (g, w, h) => {
     g.fillStyle = '#22261b'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#d2ff3a'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
-    g.fillStyle = '#d2ff3a'; g.font = font(700, 62, '--display'); g.textAlign = 'center'; g.fillText('BUKA', w / 2, 78);
+    g.fillStyle = '#d2ff3a'; g.font = font(700, 62, '--display'); g.textAlign = 'center'; g.fillText(word, w / 2, 78);
   });
 }
 export function notesTexture() {

@@ -1,8 +1,8 @@
 // Everything in the 3D room (room.js), built in room coordinates: the floor is 10.3 x 10.3 with its top at y 0,
 // the left wall stands at x -5.15 and the back wall at z -5.15.
 import * as THREE from 'three';
-import { C, DEG, mat, shade, box, cyl, part, pivot, picture } from './room-kit.js?v=1';
-import { lerp, overlap, ISLAND, SLAB, GRASS_Y, MOVABLES, OBSTACLES, PATH } from './room-logic.js?v=2';
+import { C, DEG, mat, shade, box, cyl, part, pivot, picture } from './room-kit.js?v=2';
+import { lerp, overlap, ISLAND, SLAB, GRASS_Y, MOVABLES, OBSTACLES, PATH } from './room-logic.js?v=3';
 
 export const H = 6.4; // wall height
 // The hole in the back wall (room coordinates); z is the wall's inside face.
@@ -57,6 +57,17 @@ export function espressoMachine() {
   gauge.rotation.z = Math.PI / 2;
   g.add(gauge);
   for (let i = 0; i < 3; i++) g.add(cyl(.15, .12, .2, C.white, -.15, 1.22, -.45 + i * .45));
+  // Brewing (room.js): a thin stream from the portafilter down to the cup, hanging from its top end so scale.y
+  // grows it downward, and the coffee in the cup, a disc on its rim that widens as the cup fills (scale x/z).
+  const streamGeo = new THREE.CylinderGeometry(.018, .018, .24, 8);
+  streamGeo.translate(0, -.12, 0);
+  const stream = new THREE.Mesh(streamGeo, mat(C.ink2));
+  stream.position.set(.78, .5, -.32);
+  stream.scale.y = .001;
+  const coffee = cyl(.125, .125, .008, C.ink2, .8, .261, -.32);
+  coffee.scale.set(.001, 1, .001);
+  g.add(stream, coffee);
+  Object.assign(g.userData, { stream, coffee });
   return g;
 }
 export function grinder() {
@@ -93,15 +104,23 @@ export function menuBoard(tex) {
     box(.08, 1.95, 2.25, C.ink, -4.96, 3.3, .75, .03),
     picture(2.05, 1.76, tex, -4.91, 4.27, .75, 'x')), 'center');
 }
-// Frame and a faint glass pane in the wall's window hole; the glass casts no shadow, so the sun comes through.
+// Frame and two sashes of faint glass in the wall's window hole; the glass casts no shadow, so the sun comes through.
+// The sashes hang on the outer jambs and swing out into the yard (userData.sashes: left +SASH_OPEN, right -SASH_OPEN),
+// clear of the BUKA sign hanging just inside. Each carries half the glass, half the cross bar and a stile where they meet.
+export const SASH_OPEN = 70 * DEG;
 export function windowFrame() {
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2),
-    new THREE.MeshStandardMaterial({ color: 0xe9f7bf, transparent: true, opacity: .12, roughness: .05, side: THREE.DoubleSide }));
-  glass.position.set(-1.6, 4.1, -5.02);
-  const g = part(0, 0, 0, glass);
+  const g = part(0, 0, 0);
   const bar = (w, h, x, yc) => box(w, h, .12, C.ink, x, yc - h / 2, -4.93, .02);
   g.add(bar(2.32, .12, -1.6, 5.2), bar(2.32, .12, -1.6, 3.0), bar(.12, 2.3, -2.7, 4.1), bar(.12, 2.3, -.5, 4.1),
-    bar(.08, 2.2, -1.6, 4.1), bar(2.2, .08, -1.6, 4.1), box(2.6, .1, .34, C.white, -1.6, 2.86, -4.85, .03));
+    box(2.6, .1, .34, C.white, -1.6, 2.86, -4.85, .03));
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xe9f7bf, transparent: true, opacity: .12, roughness: .05, side: THREE.DoubleSide });
+  g.userData.sashes = [[-2.64, 1], [-.56, -1]].map(([hinge, s]) => { // s: which way the sash reaches from its hinge
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 2.2), glassMat);
+    glass.position.set(s * .52, 4.1, -.09);
+    const sash = part(hinge, 0, -4.93, glass, box(1.04, .08, .12, C.ink, s * .52, 4.06, 0, .02), box(.04, 2.2, .12, C.ink, s * 1.02, 3.0, 0, .01));
+    g.add(sash);
+    return sash;
+  });
   return pivot(g, 'center');
 }
 export function clock() {
@@ -223,10 +242,14 @@ export function posters(texA, texB) {
     box(1.6, 1.26, .06, C.ink, 3.35, 3.95, -4.97, .02), picture(1.48, 1.14, texB, 3.35, 4.58, -4.93, 'z')), 'center');
 }
 // "BUKA" sign hanging in the window on two strings; unlit so it reads like a lit sign.
-export function openSign(tex) {
+// The hanging sign: BUKA on the front, TUTUP (backTex) on the back.
+export function openSign(tex, backTex) {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(.78, .34), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   face.position.set(0, .21, .027);
-  const g = part(-1.6, 3.3, -4.76, box(.86, .42, .05, C.ink, 0, 0, 0, .04), face);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(.78, .34), new THREE.MeshBasicMaterial({ map: backTex, toneMapped: false }));
+  back.position.set(0, .21, -.027);
+  back.rotation.y = Math.PI;
+  const g = part(-1.6, 3.3, -4.76, box(.86, .42, .05, C.ink, 0, 0, 0, .04), face, back);
   for (const x of [-.3, .3]) g.add(box(.012, 1.42, .012, C.ink2, x, .42, 0, .004));
   return g;
 }
@@ -236,6 +259,8 @@ export function desk() {
   g.add(box(1.0, 1.25, 1.5, C.wall, 1.3, .32, 0, .05), box(.42, .06, .05, C.lime, 1.3, 1.25, .77, .02), box(.42, .06, .05, C.lime, 1.3, .7, .77, .02));
   return g;
 }
+// The lid's angle on its hinge: tilted back, or folded down onto the keyboard.
+export const LID = { open: -.26, shut: Math.PI / 2 - .02 };
 export function laptop(tex) {
   const g = part(2.0, 1.77, -4.2, box(1.6, .06, 1.1, C.ink2, 0, 0, 0, .03), box(1.4, .01, .7, C.ink, 0, .06, -.08, .005));
   const hinge = part(0, .06, -.53);
@@ -243,9 +268,9 @@ export function laptop(tex) {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.48, .925), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   screen.position.set(0, .525, .002);
   hinge.add(screen);
-  hinge.rotation.x = -.26;
+  hinge.rotation.x = LID.shut;
   g.add(hinge);
-  g.userData.screen = screen; // the opening boots it
+  Object.assign(g.userData, { screen, lid: hinge }); // room.js opens the lid and boots the screen
   return g;
 }
 export function deskThings() {
@@ -303,17 +328,30 @@ export function rugAndTable() {
     cyl(.38, .42, .05, C.ink, .2, .03, .2), cyl(.07, .07, .78, C.ink, .2, .05, .2, 12),
     cyl(.78, .78, .1, C.white, .2, .8, .2, 40), cyl(.15, .12, .22, C.white, .6, .9, -.12), cyl(.24, .24, .02, C.ink, .6, .9, -.12, 24));
 }
-// Open notebook on the coffee table (stock and HPP notes) with a lime pencil.
+// Open notebook on the coffee table (stock and HPP notes) with a lime pencil beside it. One page can turn over
+// (userData.page, a hinge on the spine: rotation.z 0 → π): its top shows the HPP half, its back is blank.
 export function notebook(tex) {
   const pages = new THREE.Mesh(new THREE.PlaneGeometry(.74, .5), new THREE.MeshStandardMaterial({ map: tex, roughness: .95 }));
   pages.rotation.x = -Math.PI / 2;
   pages.position.y = .042;
   pages.receiveShadow = true;
-  const pencil = cyl(.022, .022, .46, C.lime, 0, 0, 0, 8);
+  const half = tex.clone();
+  half.repeat.set(.5, 1);
+  half.offset.set(.5, 0);
+  half.needsUpdate = true;
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(.37, .5), new THREE.MeshStandardMaterial({ map: half, roughness: .95 }));
+  front.rotation.x = -Math.PI / 2;
+  front.position.set(.185, .001, 0);
+  const blank = new THREE.Mesh(new THREE.PlaneGeometry(.37, .5), mat(C.white, { roughness: .95 }));
+  blank.rotation.x = Math.PI / 2;
+  blank.position.set(.185, -.001, 0);
+  const page = part(0, .045, 0, front, blank);
+  const pencil = cyl(.022, .022, .46, C.lime, 0, 0, 0, 8); // on the table, out of the turning page's way
   pencil.rotation.set(Math.PI / 2, 0, .4);
-  pencil.position.set(.12, .07, .02);
-  const g = part(.9, .9, 1.32, box(.8, .04, .56, C.ink, 0, 0, 0, .015), pages, pencil);
+  pencil.position.set(.5, .022, .02);
+  const g = part(.9, .9, 1.32, box(.8, .04, .56, C.ink, 0, 0, 0, .015), pages, page, pencil);
   g.rotation.y = .3;
+  g.userData.page = page;
   return g;
 }
 
@@ -438,13 +476,16 @@ export function aBoard(tex) {
   g.rotation.y = .5;
   return g;
 }
-// Lime frame in the left wall's door hole, and the door standing open straight out into the yard
-// (hinged at z 3.3 on the outside, as OBSTACLES has it).
+// Lime frame in the left wall's door hole, and the door, hinged at z 3.3 on the outside (userData.leaf). It starts
+// shut in the hole and opens straight out into the yard (DOOR_ANGLE; DOOR_SHUT and DOOR_OPEN in room-logic.js).
+export const DOOR_ANGLE = { open: -Math.PI / 2, shut: 0 };
 export function door() {
   const hinge = part(-5.3, 0, 3.3, box(.08, 2.8, 1.25, C.ink, -.04, 0, .625, .03), ball(.06, C.lime, .04, 1.3, 1.08));
-  hinge.rotation.y = -Math.PI / 2;
-  return part(0, 0, 0, hinge, box(.36, 2.9, .08, C.lime, -5.15, 0, 3.34, .02), box(.36, 2.9, .08, C.lime, -5.15, 0, 4.56, .02),
+  hinge.rotation.y = DOOR_ANGLE.shut;
+  const g = part(0, 0, 0, hinge, box(.36, 2.9, .08, C.lime, -5.15, 0, 3.34, .02), box(.36, 2.9, .08, C.lime, -5.15, 0, 4.56, .02),
     box(.36, .08, 1.3, C.lime, -5.15, 2.86, 3.95, .02));
+  g.userData.leaf = hinge;
+  return g;
 }
 // Outside the back wall: a lime canopy over the window, sloping away from the wall, and a lamp.
 export function canopy() {

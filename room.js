@@ -1,25 +1,28 @@
-// Pajar's room in 3D. The intro shows a closed cube; a click on it (or the "Buka ruangan" button, or the
-// first scroll) unfolds it into the room: coffee bar on the left wall, Barapp desk on the back wall.
-// After that the room stays fixed behind the page and the camera moves to the object of the section on
-// screen (SHOTS). Five objects link to their sections (canvas click or the HTML hotspots), a few others
+// Pajar's room in 3D, the whole page once it runs. The intro shows a closed cube; a click on it (or the
+// "Buka ruangan" button) unfolds it into the room: coffee bar on the left wall, Barapp desk on the back wall.
+// Five objects open the page's sections as cards (room-cards.js; canvas click or the HTML hotspots): the camera
+// flies to the object (SHOTS), it reacts, then its card shows. The menu board opens the menu, a few other things
 // react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
 import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight,
-  GRASS_Y, MOVABLES, PATH, turnToward, groundY, settle, carryTo, pressMode, HOLD_MS } from './room-logic.js?v=2';
-import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
+  GRASS_Y, MOVABLES, PATH, turnToward, groundY, settle, carryTo, pressMode, HOLD_MS, REACT, BREW, BREW_END, brewAt, obstaclesFor,
+  zoomBy, pinchZoom } from './room-logic.js?v=3';
+import { mountCards } from './room-cards.js?v=1';
+import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=2';
 import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
   desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc,
-  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp } from './room-props.js?v=2';
+  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp, LID, DOOR_ANGLE, SASH_OPEN } from './room-props.js?v=3';
 
-/* ---------- Camera tour ---------- */
-// What the camera looks at while each section is on screen. r: half the size of the area to frame
+/* ---------- Camera shots ---------- */
+// What the camera looks at while a card (or the menu) is open. r: half the size of the area to frame
 // (world units); az: camera azimuth from +x toward +z; el: elevation (degrees).
 const SHOTS = {
   tentang: { target: [-4.8, 3.15, 2.6], r: 1.9, az: 16, el: 16 },
   perjalanan: { target: [-4.0, 2.85, -2.95], r: 1.9, az: 30, el: 22 },
   'sehari-hari': { target: [1.0, .95, 1.2], r: 1.2, az: 52, el: 60 },
   barapp: { target: [2.05, 2.25, -4.35], r: 1.3, az: 72, el: 14 },
-  kontak: { target: [-1.6, 3.8, -4.7], r: 1.5, az: 80, el: 12 },
+  kontak: { target: [-5.2, 1.6, 3.95], r: 1.8, az: 20, el: 16 },
+  menu: { target: [-4.95, 4.27, .75], r: 1.3, az: 10, el: 10 },
 };
 const ISO_DIR = new THREE.Vector3(1, .86, 1).normalize();
 // Where the sun sits on screen, right of and above the room's center, in world units (see applyCamera).
@@ -27,12 +30,11 @@ const SUN = { x: 2.5, y: 6.3, r: 1.3 };
 const KEYS = ['x', 'y', 'z', 'logT', 'az', 'el', 'ax', 'ay'];
 
 /* ---------- Mount ---------- */
-export async function mountRoom({ reduceMotion }) {
+export async function mountRoom({ reduceMotion, menu }) {
   const root = document.documentElement;
   const holder = document.querySelector('.room-canvas');
   const openBtn = document.querySelector('.room-open'), intro = document.querySelector('.room-intro');
   const spots = new Map([...document.querySelectorAll('.spot')].map(s => [s.dataset.spot, s]));
-  const stops = [...document.querySelectorAll('.room-intro ~ section[id]')];
   // Canvas textures draw text once, so the page fonts must be loaded first.
   await Promise.all([font(700, 40, '--display'), font(600, 40, '--body'), font('italic 400', 40, '--serif')]
     .map(f => document.fonts.load(f))).catch(() => {});
@@ -113,11 +115,11 @@ export async function mountRoom({ reduceMotion }) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Objects. nav: a click (or its hotspot) goes to that section; pokes only react.
+  // Objects. nav: a click (or its hotspot) opens that section's card; the menu board opens the menu; pokes only react.
   const machine = espressoMachine(), lap = laptop(screenTexture()), apronObj = apron(tagTexture());
-  const notes = notebook(notesTexture()), sign = openSign(signTexture());
+  const notes = notebook(notesTexture()), sign = openSign(signTexture(), signTexture('TUTUP')), doorObj = door();
   const stoolA = stool(-3.0), stoolB = stool(-1.0), seat = chair(), pot = plant(), mill = grinder();
-  const menuTex = menuTexture(), win = windowFrame();
+  const menuTex = menuTexture(), win = windowFrame(), menuObj = menuBoard(menuTex);
   // Everything a visitor can carry around, by its MOVABLES name, standing where MOVABLES says.
   const movable = { stoolA, stoolB, chair: seat, plant: pot, bench: bench(), bike: bike(),
     potA: flowerPot(), potB: flowerPot(), potC: flowerPot(), aBoard: aBoard(menuTex) };
@@ -127,25 +129,30 @@ export async function mountRoom({ reduceMotion }) {
     Object.assign(obj.userData, { r, home: { x, z } });
   }
   const carryable = Object.values(movable);
-  // [object, section id, hotspot anchor in the object's own coordinates]
-  const nav = [[apronObj, 'tentang', [0, 1.95, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
-    [notes, 'sehari-hari', [0, .3, 0]], [lap, 'barapp', [0, 1.35, -.4]], [sign, 'kontak', [0, .62, .05]]];
-  for (const [obj, id, a] of nav) {
-    Object.assign(obj.userData, { href: '#' + id, spot: id, anchor: new THREE.Vector3(...a) });
-    spots.get(id)?.addEventListener('click', () => { obj.userData.hit = performance.now() / 1000; });
-  }
+  // [object, section id, hotspot anchor in the object's own coordinates]. The door's group sits at the room's
+  // origin, so its anchor is in room coordinates: just inside the wall, so the wall does not hide it. The menu
+  // board's spot opens the menu, not a card.
+  const nav = [[menuObj, 'menu', [.12, 2.2, -.6]], [apronObj, 'tentang', [0, 1.95, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
+    [notes, 'sehari-hari', [0, .3, 0]], [lap, 'barapp', [0, 1.35, -.4]], [doorObj, 'kontak', [-4.9, 2.2, 3.95]]];
+  for (const [obj, id, a] of nav) Object.assign(obj.userData, { spot: id, anchor: new THREE.Vector3(...a) });
   const { bench: benchObj, bike: bikeObj, potA, potB, potC, aBoard: board } = movable;
-  const pokes = new Map([[stoolA, 'spin'], [stoolB, 'spin'], [seat, 'spin'], [pot, 'wiggle'], [mill, 'wiggle'],
-    ...[benchObj, bikeObj, potA, potB, potC, board].map(obj => [obj, 'wiggle'])]);
-  const clickable = [...nav.map(([obj]) => obj), ...pokes.keys()];
+  const pokes = new Map([[stoolA, 'spin'], [stoolB, 'spin'], [seat, 'spin'], [pot, 'wiggle'], [mill, 'wiggle'], [sign, 'flip'],
+    [apronObj, 'wiggle'], ...[benchObj, bikeObj, potA, potB, potC, board].map(obj => [obj, 'wiggle'])]);
+  // The things that open and shut (opened in update). The door and the window sit in the walls: no hover lift, no squash.
+  const opens = new Map([[lap, 'laptop'], [doorObj, 'door'], [win, 'window']]), rooted = [doorObj, win];
+  const clickable = [...nav.map(([obj]) => obj), win, ...pokes.keys()];
+  // The menu board's picture lights up while the menu is open (update); its glow is the menu itself.
+  const menuPic = menuObj.children[1].material, menuX = menuObj.position.x;
+  Object.assign(menuPic, { emissiveMap: menuTex, emissiveIntensity: 0 });
+  menuPic.emissive.set(0xffffff);
   const clockObj = clock();
   // [object, how it arrives], in the order they arrive: 'drop' falls from above, 'grow' scales up in place.
   const items = [
-    barCounter(), desk(), shelves(), menuBoard(menuTex), win, apronObj,
+    barCounter(), desk(), shelves(), menuObj, win, apronObj,
     posters(posterLime(), posterInk()), sign, clockObj, machine, mill, cupsAndBags(), lamps, stoolA, stoolB, lap,
     deskThings(), seat, rugAndTable(), notes, pot,
   ].map(obj => [obj, 'drop']);
-  items.push([tree(), 'grow'], ...[benchObj, bikeObj, gardenLamp(), potA, potB, potC, board, door(), canopy(), wallLamp()].map(obj => [obj, 'drop']));
+  items.push([tree(), 'grow'], ...[benchObj, bikeObj, gardenLamp(), potA, potB, potC, board, doorObj, canopy(), wallLamp()].map(obj => [obj, 'drop']));
   for (const [obj] of items) { obj.userData.base = obj.position.y; obj.userData.rot = obj.rotation.y; world.add(obj); }
   trims.visible = false;
 
@@ -198,37 +205,31 @@ export async function mountRoom({ reduceMotion }) {
     }
     // The sun, in this view, sits at (SUN.x, SUN.y) from the room's center.
     minX = Math.min(minX, SUN.x - SUN.r); maxX = Math.max(maxX, SUN.x + SUN.r); maxY = Math.max(maxY, SUN.y + SUN.r);
-    // Wide screens: the room sits right of the intro text and the panels (38% → 96%).
-    // Narrower ones: the room sits on top, text and panels below. style.css switches at the same 6/5 ratio.
+    // Wide screens: the room sits right of the intro text (38% → 96%).
+    // Narrower ones: the room sits on top, the text below. style.css switches at the same 6/5 ratio.
     const wide = aspect > 1.2;
     const topBand = wide ? .09 : .1, bottomBand = wide ? .06 : .34, avail = 1 - topBand - bottomBand;
     const T = Math.max((maxY - minY) / avail, (maxX - minX) / aspect / (wide ? .58 : .94)) * 1.04;
     const c = new THREE.Vector3((minX + maxX) / 2, (minY + maxY) / 2, -60).applyMatrix4(isoCam.matrixWorld);
     layout = {
       width, height, aspect, wide,
-      // Close-ups: wide screens frame the object right of the panels (45% → 95%), tall ones above them.
-      ax: wide ? .7 : .5, ay: wide ? .5 : .28, zoneW: wide ? .5 : .9, zoneH: wide ? .8 : .38,
+      // Close-ups: wide screens frame the object left of the card (5% → 55%), tall ones above it.
+      ax: wide ? .3 : .5, ay: wide ? .5 : .28, zoneW: wide ? .5 : .9, zoneH: wide ? .8 : .38,
       overview: { x: c.x, y: c.y, z: c.z, logT: Math.log(T), el: Math.asin(ISO_DIR.y) / DEG, ax: wide ? .67 : .5, ay: topBand + avail / 2 },
     };
     // The closed cube gets its own, much closer framing, in the spot where the room will appear.
     const Tc = Math.max(2 * 2.6 / (avail * .8), 2 * 2.6 / ((wide ? .5 : .9) * aspect));
     layout.closed = { ...layout.overview, x: 0, y: 2.8, z: 0, logT: Math.log(Tc) };
   }
-  // A section's close-up, or else the overview (or the closed cube) at the angle the visitor last turned it to.
+  // A card's (or the menu's) close-up, or else the overview (or the closed cube) at the angle the visitor last turned it to.
+  // Only the overview zooms (wheel, pinch), so it comes back at the same zoom after a close-up.
+  let zoom = 1;
   function shotFor(id) {
     const s = SHOTS[id];
-    if (!s) return { ...(id === 'closed' ? layout.closed : layout.overview), az: userAz };
+    if (id === 'closed') return { ...layout.closed, az: userAz };
+    if (!s) return { ...layout.overview, logT: layout.overview.logT - Math.log(zoom), az: userAz };
     const T = Math.max(2 * s.r / layout.zoneH, 2 * s.r / (layout.zoneW * layout.aspect));
     return { x: s.target[0], y: s.target[1], z: s.target[2], logT: Math.log(T), az: s.az, el: s.el, ax: layout.ax, ay: layout.ay };
-  }
-  // The section whose top has passed the line. Lower on phones, where the room shows in the gaps between
-  // panels. Once the last panel has mostly scrolled away, the camera pulls back for the outro.
-  function activeStop() {
-    const line = innerHeight * (layout.wide ? .55 : 1.1);
-    let id = 'overview';
-    for (const s of stops) if (s.getBoundingClientRect().top < line) id = s.id;
-    if (stops.length && stops[stops.length - 1].getBoundingClientRect().bottom < innerHeight * .4) id = 'overview';
-    return id;
   }
   const dir = new THREE.Vector3(), axis = new THREE.Vector3();
   let sunUp = 0; // how far the sun has come up in the finale (update), 0 → 1
@@ -261,6 +262,7 @@ export async function mountRoom({ reduceMotion }) {
   let hovered = null, built = false, drag = null, dragged = false, dirty = true;
   let userAz = 45, spin = 0; // userAz: the overview angle the visitor turned to; spin: coasting speed after a drag (deg/s)
   let cubeHover = false, openAt = null; // openAt: when the cube was clicked (seconds), null while closed
+  const play = () => root.classList.add('has-played'); // the first thing clicked or carried, or card opened: the hint goes
 
   function aim(e) {
     const r = holder.getBoundingClientRect();
@@ -291,9 +293,24 @@ export async function mountRoom({ reduceMotion }) {
   // A press on something movable may become a carry (see pressMode); anywhere else, a drag turns the room.
   let press = null, carry = null, holdTimer = 0;
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), grabbed = new THREE.Vector3();
-  // A second finger is ignored while the first one presses, carries or turns the room.
+  // Touch fingers on the canvas, for the pinch. A second finger that lands while the first turns the room pinches
+  // it to zoom (overview only, no card or menu open); a third one, or a second while the first presses or carries,
+  // is ignored.
+  const touches = new Map();
+  let pinch = null;
+  const gap = () => { const [a, b] = pinch.ids.map(id => touches.get(id)); return Math.hypot(a.x - b.x, a.y - b.y); };
   const other = e => { const own = carry ?? press ?? drag; return !!own && e.pointerId !== own.id; };
   holder.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) return;
+    if (drag?.touch && e.pointerType === 'touch' && e.pointerId !== drag.id && !cards.current() && !menu.isOpen()) {
+      pinch = { ids: [drag.id, e.pointerId], z0: zoom };
+      pinch.d0 = gap();
+      endDrag();
+      dragged = true; // letting go is not a click
+      spin = 0;
+      return;
+    }
     if (!built || e.button !== 0 || other(e)) return;
     if (carry) dropCarry(); // its release went unseen: the mouse was let go outside the window
     dragged = false;
@@ -305,13 +322,13 @@ export async function mountRoom({ reduceMotion }) {
       if (press.touch) holdTimer = setTimeout(() => press && decide(HOLD_MS), HOLD_MS); // a resting finger sends no pointermove
       return;
     }
-    drag = { x: e.clientX, id: e.pointerId, trail: [] };
+    drag = { x: e.clientX, id: e.pointerId, trail: [], touch: e.pointerType === 'touch' };
   });
   function decide(ms) {
     const mode = pressMode({ touch: press.touch, ms, dist: Math.hypot(press.cx - press.x, press.cy - press.y) });
     if (mode === 'carry') startCarry();
     if (mode === 'cancel') { // a finger that slid off before resting: it turns the room (or scrolls the page)
-      drag = { x: press.x, id: press.id, trail: [] };
+      drag = { x: press.x, id: press.id, trail: [], touch: true };
       press = null;
       clearTimeout(holdTimer);
     }
@@ -319,6 +336,7 @@ export async function mountRoom({ reduceMotion }) {
   function startCarry() {
     const { obj, id, cx, cy } = press;
     press = null;
+    play();
     clearTimeout(holdTimer);
     holder.setPointerCapture(id);
     holder.classList.add('is-carrying');
@@ -331,6 +349,20 @@ export async function mountRoom({ reduceMotion }) {
     carry = { obj, id, dx: obj.position.x - grabbed.x, dz: obj.position.z - grabbed.z, vx: 0, vz: 0, t: performance.now() };
   }
   const footprints = () => carryable.map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r }));
+  let obstacles = obstaclesFor(false); // the door starts shut
+  // Opens or shuts the laptop, door or window (target 0/1; update eases them there). The door's leaf moves what
+  // is in the way: open, it stands out in the yard; shut, it fills the doorway. Whatever it lands on is shoved off.
+  const opened = { laptop: 0, door: 0, window: 0 }, shownOpen = { ...opened };
+  function setOpen(k, on) {
+    opened[k] = on ? 1 : 0;
+    if (k !== 'door') return;
+    obstacles = obstaclesFor(on);
+    const feet = footprints();
+    settle(feet, -1, obstacles);
+    moveTo(feet, -1);
+    for (const o of carryable) o.userData.pushed = false;
+    dirty = true;
+  }
   // Moves everything to where its footprint ended up. Whatever moved other than the held one (index i) was shoved.
   function moveTo(feet, i) {
     const now = performance.now() / 1000;
@@ -347,7 +379,7 @@ export async function mountRoom({ reduceMotion }) {
     aim(e);
     if (!ray.ray.intersectPlane(plane, grabbed)) return;
     const i = carryable.indexOf(carry.obj), { x, z } = carry.obj.position, feet = footprints();
-    carryTo(feet, i, grabbed.x + carry.dx, grabbed.z + carry.dz);
+    carryTo(feet, i, grabbed.x + carry.dx, grabbed.z + carry.dz, obstacles);
     const s = Math.max(.008, (e.timeStamp - carry.t) / 1000);
     carry.vx = lerp(carry.vx, (feet[i].x - x) / s, .5);
     carry.vz = lerp(carry.vz, (feet[i].z - z) / s, .5);
@@ -361,7 +393,7 @@ export async function mountRoom({ reduceMotion }) {
     const { obj } = carry, d = obj.userData, feet = footprints();
     carry = null;
     holder.classList.remove('is-carrying');
-    settle(feet, -1);
+    settle(feet, -1, obstacles);
     moveTo(feet, carryable.indexOf(obj));
     d.base = groundY(obj.position.x, obj.position.z);
     if (!reduceMotion.matches) Object.assign(d, { letGo: performance.now() / 1000, dropH: obj.position.y - d.base });
@@ -369,6 +401,11 @@ export async function mountRoom({ reduceMotion }) {
     dirty = true;
   }
   holder.addEventListener('pointermove', (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) {
+      if (pinch.ids.includes(e.pointerId)) { zoom = pinchZoom(pinch.z0, pinch.d0, gap()); dirty = true; }
+      return;
+    }
     if (other(e)) return;
     if (carry) { if (e.buttons || e.pointerType === 'touch') moveCarry(e); else dropCarry(); return; } // no button: let go outside the window
     if (press && !press.touch && !e.buttons) press = null; // released outside the canvas
@@ -414,21 +451,39 @@ export async function mountRoom({ reduceMotion }) {
     holder.classList.remove('is-dragging');
   };
   const endPress = () => { clearTimeout(holdTimer); press = null; if (carry) dropCarry(); };
-  holder.addEventListener('pointerup', (e) => { if (!other(e)) { endPress(); endDrag(e); } });
-  holder.addEventListener('pointercancel', (e) => { if (!other(e)) { endPress(); endDrag(); dragged = false; } }); // a vertical swipe became a scroll
+  const fingerUp = (e) => { touches.delete(e.pointerId); if (pinch?.ids.includes(e.pointerId)) pinch = null; }; // either finger ends a pinch
+  holder.addEventListener('pointerup', (e) => { fingerUp(e); if (!other(e)) { endPress(); endDrag(e); } });
+  holder.addEventListener('pointercancel', (e) => { fingerUp(e); if (!other(e)) { endPress(); endDrag(); dragged = false; } });
+  // The wheel zooms the overview; the first turn of it opens the cube. With a card or the menu open it does nothing
+  // (they scroll). Heard on the window: the hotspots sit over the canvas and would keep it from the canvas.
+  addEventListener('wheel', (e) => {
+    if (openAt === null) { open(); return; }
+    if (!built || cards.current() || menu.isOpen()) return;
+    e.preventDefault();
+    zoom = zoomBy(zoom, e.deltaY * (e.deltaMode === 1 ? 16 : 1)); // deltaMode 1: lines
+    dirty = true;
+  }, { passive: false });
   holder.addEventListener('touchmove', (e) => { if (carry) e.preventDefault(); }, { passive: false }); // carrying, not scrolling
   holder.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press picks things up instead
   holder.addEventListener('pointerleave', () => { look.x = look.y = 0; setHover(null); setCubeHover(false); });
+  // A nav object opens its card, the menu board the menu, a poke reacts. An open laptop or door shuts instead (and its
+  // card with it), the window opens and shuts. Empty room puts the menu away, or else the card.
   holder.addEventListener('click', (e) => {
     if (dragged) { dragged = false; return; }
     if (!built) { if (openAt !== null || pickCube(e)) open(); return; } // while it opens, any click skips ahead
-    const obj = pick(e);
-    if (!obj) return;
-    obj.userData.hit = performance.now() / 1000;
-    if (obj.userData.href) document.querySelector(obj.userData.href)?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    const obj = pick(e), t = performance.now() / 1000, menuWasOpen = menu.isOpen(), k = opens.get(obj);
+    if (obj) play();
+    if (obj === menuObj) { menu.set(true); react('menu', t); return; }
+    if (menuWasOpen) menu.set(false);
+    if (obj === win || opened[k]) {
+      if (cards.current() === obj.userData.spot) cards.close();
+      setOpen(k, !opened[k]);
+    } else if (obj?.userData.spot) cards.go(obj.userData.spot);
+    else if (obj) obj.userData.hit = t;
+    else if (!menuWasOpen) cards.close();
   });
 
-  /* ---------- Opening: a click on the cube, the button, or the first scroll ---------- */
+  /* ---------- Opening: a click on the cube or the button ---------- */
   // The first call opens the room. A later one skips the rest of the opening, unless it comes so soon
   // that it is the second click of a double-click.
   function open() {
@@ -438,20 +493,18 @@ export async function mountRoom({ reduceMotion }) {
       setCubeHover(false);
       if (document.activeElement === openBtn) { intro.tabIndex = -1; intro.focus({ preventScroll: true }); } // not lost to the page
       if (openBtn) openBtn.hidden = true;
-      removeEventListener('scroll', onScroll);
     } else if (now - openAt >= SKIP_AFTER && now - openAt < OPEN_END) {
       openAt = now - OPEN_END;
     }
     dirty = true;
   }
-  const onScroll = () => { if (openAt === null && scrollY > 20) open(); };
-  addEventListener('scroll', onScroll, { passive: true });
   openBtn?.addEventListener('click', open);
-  // Rapikan: put back everything a visitor carried around (it flies home in update()).
+  // Rapikan: shut what was opened and put back everything a visitor carried around (it flies home in update()).
   const tidyBtn = document.querySelector('.room-tidy');
   let tidyAt = null;
   tidyBtn?.addEventListener('click', () => {
     if (carry) dropCarry();
+    for (const k in opened) setOpen(k, false); // first: the shutting door may shove something
     for (const o of carryable) {
       const d = o.userData, { x, z } = o.position;
       if (Math.hypot(x - d.home.x, z - d.home.z) <= .05) continue;
@@ -459,6 +512,25 @@ export async function mountRoom({ reduceMotion }) {
     }
     tidyAt = performance.now() / 1000;
   });
+
+  /* ---------- Cards: a card asked for (want) flies the camera to its thing, which reacts, then the card shows ---------- */
+  // wantAt: when its reaction started (update), null until then; wantWait: how long the card waits for it.
+  let want = null, wantAt = null, wantWait = 0, wantShown = false;
+  const cards = mountCards({ onChange(id) { want = id; wantAt = null; wantShown = false; if (id) play(); if (carry) dropCarry(); dirty = true; } });
+  const reactor = new Map(nav.map(([obj, id]) => [id, obj]));
+  // The Menu spot is a button (the menu is no card): it opens the menu like a click on the board.
+  spots.get('menu')?.addEventListener('click', () => { play(); menu.set(true); react('menu', performance.now() / 1000); });
+  // Brewing, the notebook's page, the laptop's screen and the menu board stepping out (update).
+  let brewT0 = null, pageTurned = false, pageShown = 0, bootAt = null, menuOut = 0;
+  // The thing behind card id (or the menu board, 'menu') starts its reaction at t: a squash (the apron wiggles),
+  // and the machine brews, the notebook's page turns over, the laptop or the door opens.
+  function react(id, t) {
+    if (id === 'perjalanan') { brewT0 = t; mill.userData.hit = t; }
+    if (id === 'sehari-hari') pageTurned = !pageTurned;
+    if (id === 'barapp') setOpen('laptop', true);
+    if (id === 'kontak') setOpen('door', true);
+    else reactor.get(id).userData.hit = t;
+  }
 
   /* ---------- Per frame: the opening, object reactions, camera. Returns whether anything moved. ---------- */
   let snap = true, ambient = false, shot = 'closed', cubeLanded = false, shaded = true; // shaded: things moved, so shadows did
@@ -550,11 +622,13 @@ export async function mountRoom({ reduceMotion }) {
       const grow = kind === 'grow' ? Math.max(easeBack(u), .002) : 1;
       const bump = thud(kind === 'drop' ? down : -1) + thud(t - (d.landT ?? -9));
       const shoved = t - (d.shoved ?? -9), shove = !still && shoved < .6 ? .1 * Math.sin(shoved * 20) * Math.exp(-shoved * 8) : 0;
-      const since = t - (d.hit ?? -9), live = !still && since < 1.2, poke = pokes.get(obj);
+      const since = t - (d.hit ?? -9), poke = pokes.get(obj), live = !still && since < (poke === 'flip' ? 1.6 : 1.2);
       const sq = bump + shove + (live && !poke ? .16 * Math.sin(since * 16) * Math.exp(-since * 5) : 0);
       obj.visible = ot >= s;
       obj.scale.set(grow * (1 - sq / 2), grow * (1 + sq), grow * (1 - sq / 2));
       obj.rotation.y = d.rot + (live && poke === 'spin' ? Math.PI * 2 * easeOut(Math.min(1, since / .9)) : 0)
+        // a flip: half a turn to TUTUP, a moment, half a turn back to BUKA
+        + (live && poke === 'flip' ? Math.PI * (easeBack(span(since, 0, .5)) + easeBack(span(since, 1.1, 1.6))) : 0)
         + (obj === sign ? Math.PI * (1 - easeBack(fin)) : 0); // the BUKA sign flips to the front at the end
       const carried = carry?.obj === obj, lean = carried && !still;
       if (d.r !== undefined) { // movable: leans up to .25 rad toward where it is carried
@@ -563,22 +637,46 @@ export async function mountRoom({ reduceMotion }) {
         obj.rotation.x = d.tx;
       }
       obj.rotation.z = (live && poke === 'wiggle' ? Math.sin(since * 24) * .14 * Math.exp(-since * 4) : 0) + (d.tz ?? 0);
-      const lift = carried ? (still ? 0 : .6) : obj === hovered ? .16 : 0;
+      const lift = carried ? (still ? 0 : .6) : obj === hovered && !rooted.includes(obj) ? .16 : 0;
       const y = (carried ? groundY(obj.position.x, obj.position.z) : d.base) + fall + lift;
       if (live || bump || shove || carried || d.tx || d.tz || Math.abs(y - obj.position.y) > .001) moving = true;
       obj.position.y = fall ? y : obj.position.y + (y - obj.position.y) * (still ? 1 : .2);
     });
-    // Finale: the clock hands race round to the time, the laptop boots (black, a white flash, Barapp).
+    // What opens and shuts eases there: the laptop's lid (its screen boots once the lid is nearly up: black, a white
+    // flash, Barapp; its hotspot rides on the lid), the door's leaf, the window's sashes (and more sun comes in).
+    for (const k in opened) {
+      const o = ease(shownOpen[k], opened[k]);
+      if (o !== shownOpen[k]) moving = true;
+      shownOpen[k] = o;
+    }
+    const { laptop: lo, door: dO, window: wo } = shownOpen;
+    lap.userData.lid.rotation.x = lerp(LID.shut, LID.open, lo);
+    lap.userData.anchor.set(0, lerp(.35, 1.35, lo), lerp(0, -.4, lo));
+    if (lo < .95) bootAt = null; else if (bootAt === null) bootAt = t;
+    const boot = bootAt === null ? -1 : still ? 1 : t - bootAt, scr = lap.userData.screen.material.color;
+    const shine = boot < .2 ? 0 : boot < .35 ? 2.5 : 1;
+    if (scr.r !== shine) { scr.setScalar(shine); moving = true; }
+    doorObj.userData.leaf.rotation.y = lerp(DOOR_ANGLE.shut, DOOR_ANGLE.open, dO);
+    win.userData.sashes.forEach((sash, i) => { sash.rotation.y = (i ? -1 : 1) * SASH_OPEN * wo; });
+    sun.intensity = 2.6 + 1.2 * wo;
+    // The notebook's page turns over; the menu board steps out from the wall and lights up while the menu is open.
+    const page = ease(pageShown, pageTurned ? 1 : 0), out = ease(menuOut, menu.isOpen() ? 1 : 0);
+    if (page !== pageShown || out !== menuOut) moving = true;
+    pageShown = page;
+    menuOut = out;
+    notes.userData.page.rotation.z = Math.PI * page;
+    menuObj.position.x = menuX + .12 * out;
+    menuPic.emissiveIntensity = .25 * out;
+    // Finale: the clock hands race round to the time.
     const [hourHand, minuteHand] = clockObj.userData.hands, [ha, ma] = clockObj.userData.angles;
     hourHand.rotation.x = -ha * easeOut(fin);
     minuteHand.rotation.x = -(ma + Math.PI * 4) * easeOut(fin);
-    lap.userData.screen.material.color.setScalar(fin < .2 ? 0 : fin < .35 ? 2.5 : 1);
     // The lamps flicker twice and stay on; the sun comes up and its light fades in through the window.
     const lit = fin > 0 ? [1, 0, 1, 0][Math.floor(fin * 10)] ?? 1 : 0;
     for (const b of lamps.userData.bulbs) b.material.emissiveIntensity = 1.4 * lit;
     lampLight.intensity = 6 * lit;
     shafts.visible = dust.visible = sunBall.visible = fin > 0;
-    for (const m of shafts.userData.mats) m.opacity = m.userData.target * easeOut(fin);
+    for (const m of shafts.userData.mats) m.opacity = m.userData.target * easeOut(fin) * (1 + .5 * wo);
     dust.material.opacity = .7 * easeOut(fin);
     sunUp = easeBack(fin); // applyCamera sizes the sun
     if (dust.visible) dust.userData.move(t);
@@ -586,20 +684,37 @@ export async function mountRoom({ reduceMotion }) {
     root.classList.toggle('is-built', built);
     root.classList.toggle('is-opening', ot >= 0 && !built);
     if (!built) setHover(null);
-    shot = built ? activeStop() : ot < OPEN.jump[0] ? 'closed' : 'overview';
-    // Rapikan shows in the overview once something stands away from where it started.
-    const messy = built && shot === 'overview' && tidyAt === null
-      && carryable.some(o => Math.hypot(o.position.x - o.userData.home.x, o.position.z - o.userData.home.z) > .05);
+    if (built && want && !wantShown) { // the card shows once its thing has had time to react (a moment, if it is open already)
+      if (wantAt === null) {
+        wantAt = t;
+        wantWait = opened[opens.get(reactor.get(want))] ? .25 : REACT[want];
+        react(want, t);
+      }
+      if (t - wantAt >= (still ? 0 : wantWait)) { wantShown = true; cards.reveal(want); }
+    }
+    shot = built ? (menu.isOpen() ? 'menu' : want ?? 'overview') : ot < OPEN.jump[0] ? 'closed' : 'overview';
+    // Rapikan shows in the overview once something stands away from where it started, or is open.
+    const messy = built && shot === 'overview' && tidyAt === null && (Object.values(opened).some(Boolean)
+      || carryable.some(o => Math.hypot(o.position.x - o.userData.home.x, o.position.z - o.userData.home.z) > .05));
     if (tidyBtn && tidyBtn.hidden === messy) tidyBtn.hidden = !messy;
 
     const steaming = built && !still;
-    // Steam and dust keep moving at ~25fps in the shots that show them (the machine or the window in frame).
-    ambient = steaming && (shot === 'overview' || shot === 'perjalanan' || shot === 'kontak');
+    // Steam and dust keep moving at ~25fps in the shots that show them (the overview and the machine's close-up).
+    ambient = steaming && (shot === 'overview' || shot === 'perjalanan');
+    // Brewing: a thin stream while it pours, the cup fills, then the steam runs twice as thick for a while.
+    let thick = 1;
+    if (brewT0 !== null) {
+      const bs = still ? BREW_END : t - brewT0, { pour, fill } = brewAt(bs), { stream, coffee } = machine.userData, full = BREW.fill[1];
+      stream.scale.y = pour > 0 && pour < 1 ? 1 : .001;
+      coffee.scale.set(Math.max(fill, .001), 1, Math.max(fill, .001));
+      if (bs < BREW_END) moving = true;
+      thick = 1 + span(bs, full - .4, full) * (1 - span(bs, full + 1.1, full + 1.5));
+    }
     steam.forEach((s) => {
       const u = (t * .45 + s.userData.phase) % 1;
       s.position.set(.8, .32 + u * .9, -.32 + Math.sin((u + s.userData.phase) * 6) * .05);
       s.scale.setScalar(.6 + u * 1.2);
-      s.material.opacity = steaming ? Math.sin(u * Math.PI) * .55 : 0;
+      s.material.opacity = steaming ? Math.sin(u * Math.PI) * .55 * thick : 0;
     });
     for (const m of puffs) {
       const a = (t - m.userData.t0) / .5;
@@ -674,7 +789,6 @@ export async function mountRoom({ reduceMotion }) {
     const t = now / 1000, dt = Math.min(.1, t - last);
     last = t;
     if (!layout) return; // no size yet
-    if (document.body.classList.contains('menu-open')) { if (carry) dropCarry(); return; } // the menu covers the screen
     const moving = update(t, dt);
     const ambientDue = ambient && t - lastFrame > .04;
     if (!moving && !ambientDue && !dirty) return;
@@ -694,13 +808,12 @@ export async function mountRoom({ reduceMotion }) {
   renderer.compile(scene, camera);
   if (reduceMotion.matches) { open(); openAt -= OPEN_END; } // reduced motion: the room is simply there
   if (openBtn) openBtn.hidden = openAt !== null;
-  onScroll(); // arrived already scrolled down, e.g. at #kontak
   requestAnimationFrame(tick);
-  // has-3d moves every section, so the browser's jump to a #section link lands somewhere else: jump again, unless
-  // the visitor has scrolled that section off the screen while the room loaded.
-  const target = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
-  const seen = target?.getBoundingClientRect(), onScreen = !!seen && seen.bottom > 0 && seen.top < innerHeight;
   holder.classList.add('is-ready');
   root.classList.add('has-3d');
-  if (onScreen) target.scrollIntoView({ behavior: 'instant' });
+  // The page no longer scrolls: back to the top in case the visitor scrolled while the room loaded. A link
+  // straight to a card (/#kontak) opens the room by itself; the card shows once it is built.
+  scrollTo({ top: 0, behavior: 'instant' });
+  cards.sync();
+  if (cards.current()) open();
 }

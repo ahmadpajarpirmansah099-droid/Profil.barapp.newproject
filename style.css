@@ -134,6 +134,8 @@ html:not(.is-built) .spot, .spot.is-off { visibility: hidden; opacity: 0; }
 .spot span { padding: 5px 9px; border-radius: 7px; background: var(--ink); color: var(--paper); font: 700 .68rem/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; transition: background-color .2s ease, color .2s ease; }
 .spot:hover span, .spot:focus-visible span, .spot.is-hot span { background: var(--lime); color: var(--ink); }
 .room-tidy { position: absolute; right: var(--edge); bottom: var(--edge); border: 0; cursor: pointer; pointer-events: auto; }
+button.spot { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; } /* the menu board's spot opens the menu */
+.spot[data-spot="menu"] i { font-size: 1rem; }
 
 /* ---------- Sheets: each section after the intro slides over the one before, rounded on top ---------- */
 .room-intro ~ section { margin-top: calc(-1 * var(--sheet)); border-radius: var(--sheet) var(--sheet) 0 0; }
@@ -230,19 +232,42 @@ html:not(.is-built) .spot, .spot.is-off { visibility: hidden; opacity: 0; }
 .site-footer a:hover { color: var(--lime); }
 .footer-note { flex-basis: 100%; max-width: none; }
 
-/* ---------- Tour (room.js running): the room stays behind the page, sections become panels beside it ---------- */
+/* ---------- Game (room.js running): one screen, the room; its objects open the sections as cards ---------- */
+html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .has-3d main { pointer-events: none; } /* empty space lets clicks and drags through to the room */
-.has-3d .room-intro ~ section { z-index: 2; width: min(540px, 40vw); margin: 40vh 0 0 clamp(16px, 4vw, 64px); padding-block: clamp(36px, 4vw, 56px); border-radius: 28px; container-type: inline-size; pointer-events: auto; box-shadow: 0 0 0 1px rgb(29 33 24 / .08), 0 30px 60px -32px rgb(29 33 24 / .55); }
-.has-3d .room-intro ~ section > .wrap { width: auto; margin-inline: clamp(22px, 2.6vw, 40px); }
+.has-3d .room-canvas { touch-action: none; } /* a pinch zooms the room (room.js), not the page */
+.has-3d :is(.progress, .site-footer, .shift-scene), .has-3d .room-intro ~ section:not(.is-card) { display: none; }
+.only-3d, .price, .card-close { display: none; }
+.has-3d .only-3d { display: block; }
+/* The card on show (room-cards.js): on the right of wide screens, a sheet over the bottom of narrow ones. */
+.has-3d .is-card { position: fixed; z-index: 2; top: calc(var(--header-h) + 8px); right: var(--edge); bottom: var(--edge); width: min(480px, 38vw); margin: 0; padding-block: 0 clamp(36px, 4vw, 56px); overflow-y: auto; overscroll-behavior: contain; border-radius: 28px; container-type: inline-size; pointer-events: auto; box-shadow: 0 0 0 1px rgb(29 33 24 / .08), 0 30px 60px -32px rgb(29 33 24 / .55); }
+.has-3d .is-card:focus { outline: none; } /* room-cards.js moves focus to the card as it shows */
+.has-3d .is-card > .wrap { width: auto; margin-inline: clamp(22px, 2.6vw, 40px); }
 .has-3d :is(.about-grid, .daily-split, .barapp-grid, .contact-grid, .section-head, .cards) { grid-template-columns: minmax(0, 1fr); }
-.has-3d .room-intro ~ section h2 { font-size: clamp(2.4rem, 13cqi, 4.4rem); }
-.has-3d .room-intro ~ .barapp h2 { font-size: 20cqi; }
+.has-3d .is-card h2 { font-size: clamp(2.4rem, 13cqi, 4.4rem); }
+.has-3d .barapp.is-card h2 { font-size: 20cqi; }
 .has-3d .about .quote { font-size: clamp(1.6rem, 7cqi, 2.4rem); }
 .has-3d .about-portrait { max-width: 70%; }
 .has-3d .card-inner { min-height: 0; }
-.has-3d .shift-scene figcaption { font-size: clamp(1.3rem, 6.5cqi, 2.2rem); }
-/* The footer is the last panel, under a stretch of empty page where the camera pulls back to the whole room. */
-.has-3d .site-footer { position: relative; z-index: 2; width: min(540px, 40vw); margin: 70vh 0 var(--edge) clamp(16px, 4vw, 64px); border: 0; border-radius: 18px; }
+.has-3d .contact .footer-note { margin-top: 28px; font-size: .8rem; }
+/* × in the card's top corner, sticky so it stays while the card scrolls. */
+.has-3d .card-close { position: sticky; top: 12px; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; margin: 12px 12px -12px auto; padding: 0; border: 1px solid currentColor; border-radius: 10px; background: inherit; color: inherit; cursor: pointer; transition: transform .25s ease; }
+.card-close i { grid-area: 1 / 1; width: 20px; height: 2px; background: currentColor; transform: rotate(45deg); }
+.card-close i:last-child { transform: rotate(-45deg); }
+.card-close:hover { transform: rotate(90deg); }
+/* The menu is the cafe's menu card, in the card's place: dotted lines out to the price. It covers an open card. */
+.has-3d .menu { inset: calc(var(--header-h) + 8px) var(--edge) auto auto; width: min(480px, 38vw); max-height: calc(100svh - var(--header-h) - 8px - var(--edge)); place-items: start stretch; gap: clamp(24px, 3vw, 36px); padding: clamp(28px, 3vw, 40px); border-radius: 28px; overflow-y: auto; overscroll-behavior: contain; }
+.has-3d .menu ul { text-align: left; }
+.has-3d .menu li a { display: flex; align-items: baseline; gap: 12px; padding-block: .2em; font-size: clamp(1.5rem, 2.4vw, 2.1rem); }
+.has-3d .price { display: flex; flex: 1; align-items: baseline; gap: 12px; font: 600 .8rem var(--body); letter-spacing: .08em; text-transform: none; color: var(--lime); }
+.has-3d .price::before { content: ""; flex: 1; border-bottom: 2px dotted currentColor; opacity: .45; }
+.menu-open .is-card { visibility: hidden; }
+.has-card .room-title, .menu-open .room-title { visibility: hidden; opacity: 0; }
+/* How to play, until the first click on a thing or the first card (room.js sets .has-played). Under the room's middle. */
+.room-hint { display: none; position: absolute; left: 67%; bottom: var(--edge); width: max-content; max-width: calc(100% - 2 * var(--edge)); margin: 0; padding: 9px 16px; border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 .78rem/1.35 var(--body); text-align: center; translate: -50% 0; }
+.is-built:not(.has-played) .room-hint { display: block; }
+.for-touch { display: none; }
+@media (hover: none) { .for-touch { display: inline; } .for-mouse { display: none; } }
 
 /* ---------- Mobile ---------- */
 @media (max-width: 760px) {
@@ -267,12 +292,13 @@ html:not(.is-built) .spot, .spot.is-off { visibility: hidden; opacity: 0; }
   .room-hello { top: auto; bottom: clamp(24px, 5svh, 48px); transform: none; }
   .room-title { bottom: clamp(20px, 4svh, 40px); }
   .room-canvas:not(.is-ready)::before { left: 50%; top: 38%; }
-  /* Room on top, panels full width with a gap of room between them; a jump lands the panel under the shot. */
-  .has-3d .room-intro ~ section { width: auto; margin: 62svh 10px 0; border-radius: 22px; scroll-margin-top: 42svh; }
-  .has-3d .site-footer { width: auto; margin-inline: 10px; }
+  /* Room on top; the card (or the menu) is a sheet over the bottom part. */
+  .has-3d .is-card, .has-3d .menu { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 62svh; border-radius: 22px; }
+  .has-3d .menu { height: auto; max-height: 62svh; }
   /* Numbers only on the room; the names stay for screen readers. */
   .has-3d .spot span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .room-tidy { bottom: 36svh; } /* just above the intro text */
+  .room-hint { left: 50%; top: calc(var(--header-h) + 8px); bottom: auto; }
 }
 
 /* ---------- Motion ---------- */
@@ -284,6 +310,11 @@ html:not(.is-built) .spot, .spot.is-off { visibility: hidden; opacity: 0; }
   .card.reveal:not(.is-visible) { transform: perspective(1000px) rotateX(28deg) translateY(56px); }
   .card.reveal:nth-child(2) { transition-delay: .12s; }
   .card.reveal:nth-child(3) { transition-delay: .24s; }
+  /* A section card shows whole, sliding in from the side (or up from the bottom on narrow screens). */
+  .has-3d .reveal, .has-3d .card.reveal:not(.is-visible) { opacity: 1; transform: none; }
+  .has-3d .is-card { animation: card-in .5s cubic-bezier(.2,.7,.2,1); }
+  @keyframes card-in { from { opacity: 0; transform: translateX(40px); } }
+  @keyframes card-up { from { opacity: 0; transform: translateY(48px); } }
   /* The hello steps aside as soon as the cube is clicked. */
   .js:not(.no-3d):not(.is-built) .room-hello { display: block; } /* with reduced motion the room starts open */
   .room-hello { transition: opacity .5s ease, translate .5s cubic-bezier(.2,.7,.2,1); }
@@ -325,6 +356,9 @@ html:not(.is-built) .spot, .spot.is-off { visibility: hidden; opacity: 0; }
   @keyframes m-zing { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
   @keyframes m-ripple { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
   @keyframes m-drip { 0% { transform: none; opacity: 0; } 20%, 75% { opacity: 1; } 75% { transform: translateY(22px); } 76%, 100% { transform: translateY(22px); opacity: 0; } }
+}
+@media (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 6/5) {
+  .has-3d .is-card { animation-name: card-up; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

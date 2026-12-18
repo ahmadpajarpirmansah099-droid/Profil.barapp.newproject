@@ -6,6 +6,7 @@ import { OPEN, OPEN_END, BUILT_AT, DROP, DROP_FROM, dropWindow, dropHeight } fro
 import { ISLAND, MOVABLES, OBSTACLES, overlap } from '../room-logic.js';
 import { turnToward } from '../room-logic.js';
 import { settle, carryTo, groundY, pressMode, HOLD_MS, GRASS_Y, SLAB } from '../room-logic.js';
+import { CARDS, cardFromHash, ZOOM, zoomBy, pinchZoom, BREW, BREW_END, brewAt, REACT, DOOR_SHUT, obstaclesFor } from '../room-logic.js';
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 const tight = (a, b) => overlap(a, b) <= 1e-3;
 
@@ -206,4 +207,56 @@ test('a pointer far past the island edge costs no more than one at the edge', ()
 test('a carry blocked by the bar counter stops trying, however deep the pointer goes', () => {
   const deep = cost([{ x: -2.67, z: -1, r: .48 }], -8, -1), shallow = cost([{ x: -2.67, z: -1, r: .48 }], -3.1, -1);
   assert.ok(deep <= shallow, `deep: ${deep} reads, shallow: ${shallow}`);
+});
+
+/* ---------- The game room: cards, zoom, brewing, the door ---------- */
+test('only the five section ids open a card', () => {
+  for (const id of CARDS) assert.equal(cardFromHash('#' + id), id);
+  for (const h of ['', '#', '#top', '#main', '#menu', 'kontak', '#Kontak']) assert.equal(cardFromHash(h), null);
+});
+
+test('scrolling down zooms out and up zooms in, inside the limits', () => {
+  assert.deepEqual(ZOOM, { min: .6, max: 2.5 });
+  assert.ok(zoomBy(1, 100) < 1);
+  assert.ok(zoomBy(1, -100) > 1);
+  assert.equal(zoomBy(1.3, 0), 1.3);
+  assert.equal(zoomBy(1, 1e6), ZOOM.min);
+  assert.equal(zoomBy(1, -1e6), ZOOM.max);
+  assert.ok(Math.abs(zoomBy(zoomBy(1.3, 120), -120) - 1.3) < 1e-9);
+});
+
+test('a pinch scales the zoom by how far the fingers spread', () => {
+  assert.ok(Math.abs(pinchZoom(1, 100, 150) - 1.5) < 1e-9);
+  assert.equal(pinchZoom(2, 100, 400), ZOOM.max);
+  assert.equal(pinchZoom(1, 100, 10), ZOOM.min);
+  assert.equal(pinchZoom(1.2, 0, 50), 1.2);
+});
+
+test('brewing grinds, pours and fills the cup, all done by BREW_END', () => {
+  assert.deepEqual(brewAt(-1), { grind: 0, pour: 0, fill: 0 });
+  assert.deepEqual(brewAt(BREW_END), { grind: 1, pour: 1, fill: 1 });
+  assert.ok(BREW.grind[0] <= BREW.pour[0] && BREW.pour[0] <= BREW.fill[0]);
+  for (const [a, b] of Object.values(BREW)) assert.ok(0 <= a && a < b && b <= BREW_END);
+});
+
+test('every card waits for its reaction, the coffee one for the whole brew', () => {
+  for (const id of CARDS) assert.ok(REACT[id] > 0 && REACT[id] <= 2.5, id);
+  assert.equal(REACT.perjalanan, BREW_END);
+});
+
+test('a shut door blocks the doorway and an open one lets a stool through', () => {
+  assert.equal(obstaclesFor(true), OBSTACLES);
+  const shut = [{ x: -4.2, z: 3.95, r: .48 }];
+  carryTo(shut, 0, -6.2, 3.95, obstaclesFor(false));
+  assert.ok(shut[0].x >= -4.52 - 1e-6, `went to x ${shut[0].x}`);
+  const open = [{ x: -4.2, z: 3.95, r: .48 }];
+  carryTo(open, 0, -6.2, 3.95, obstaclesFor(true));
+  assert.ok(Math.abs(open[0].x + 6.2) < 1e-9 && Math.abs(open[0].z - 3.95) < 1e-9);
+});
+
+test('the start layout is settled with the door shut too', () => {
+  assert.ok(obstaclesFor(false).includes(DOOR_SHUT));
+  const items = Object.values(MOVABLES).map(m => ({ ...m }));
+  settle(items, -1, obstaclesFor(false));
+  assert.deepEqual(items, Object.values(MOVABLES));
 });

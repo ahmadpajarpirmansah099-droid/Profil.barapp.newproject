@@ -33,7 +33,9 @@ export const MOVABLES = {
   potA: { x: 6.5, z: 2.0, r: .36 }, potB: { x: 6.7, z: 3.3, r: .36 }, potC: { x: -6.3, z: 2.2, r: .36 },
   aBoard: { x: -6.1, z: 6.6, r: .55 },
 };
-// What stays put.
+// The door leaf: standing open straight out into the yard, or shut in its hole in the left wall.
+export const DOOR_OPEN = { x0: -6.6, x1: -5.3, z0: 3.2, z1: 3.4 }, DOOR_SHUT = { x0: -5.3, x1: -5.0, z0: 3.3, z1: 4.6 };
+// What stays put (with the door open; see obstaclesFor).
 export const OBSTACLES = [
   { x0: -5.3, x1: -3.15, z0: -5.3, z1: 1.8 }, // bar counter
   { x0: .35, x1: 4.45, z0: -5.3, z1: -3.3 },  // desk
@@ -41,10 +43,12 @@ export const OBSTACLES = [
   { x0: -5.3, x1: -5.0, z0: -5.3, z1: 3.3 },  // left wall, behind the door
   { x0: -5.3, x1: -5.0, z0: 4.6, z1: 5.05 },  // left wall, in front of the door
   { x0: -5.3, x1: 5.05, z0: -5.3, z1: -5.0 }, // back wall
-  { x0: -6.6, x1: -5.3, z0: 3.2, z1: 3.4 },   // the door, open outward
+  DOOR_OPEN,                                   // the door, open outward
   { x: -2.2, z: -7.0, r: .45 },                // tree trunk
   { x: 6.9, z: 6.9, r: .25 },                  // garden lamp
 ];
+// The obstacles with the door open (OBSTACLES itself) or shut, when its leaf fills the doorway instead.
+export const obstaclesFor = doorOpen => (doorOpen ? OBSTACLES : OBSTACLES.map(o => (o === DOOR_OPEN ? DOOR_SHUT : o)));
 export const PATH = [[-5.9, 3.95], [-6.6, 4.4], [-7.0, 5.1], [-7.2, 5.9], [-7.25, 6.8], [-7.2, 7.7]]; // stepping stones to the door
 // How deep footprint a = {x, z, r} goes into b, a circle {x, z, r} or a box {x0, x1, z0, z1}. Above 0 means they hit.
 export function overlap(a, b) {
@@ -55,6 +59,21 @@ export function overlap(a, b) {
 
 // The same angle as `to` (degrees, modulo 360) that is closest to `from`; a tie goes to from - 180.
 export const turnToward = (from, to) => from + ((((to - from) % 360) + 540) % 360) - 180;
+
+/* ---------- The game room: section cards, zoom, brewing ---------- */
+// The sections that open as cards over the room, by element id. The URL hash names the open one.
+export const CARDS = ['tentang', 'perjalanan', 'sehari-hari', 'barapp', 'kontak'];
+export const cardFromHash = hash => (hash.startsWith('#') && CARDS.includes(hash.slice(1)) ? hash.slice(1) : null);
+// Zoom of the whole-room view, within ZOOM: the wheel scales it (deltaY in pixels; down zooms out), or a pinch.
+export const ZOOM = { min: .6, max: 2.5 };
+export const zoomBy = (z, deltaY) => clamp(z * Math.exp(-deltaY * .0015), ZOOM.min, ZOOM.max);
+export const pinchZoom = (z0, d0, d) => (d0 > 0 ? clamp(z0 * d / d0, ZOOM.min, ZOOM.max) : z0);
+// Brewing at the espresso machine, in seconds after it starts: each beat is [start, end].
+export const BREW = { grind: [0, .8], pour: [.6, 1.9], fill: [.8, 2.1] };
+export const BREW_END = 2.3;
+export const brewAt = s => ({ grind: span(s, ...BREW.grind), pour: span(s, ...BREW.pour), fill: span(s, ...BREW.fill) });
+// How long a card waits for its thing to react before it shows, in seconds (no wait with reduced motion).
+export const REACT = { tentang: .45, perjalanan: BREW_END, 'sehari-hari': .6, barapp: .7, kontak: .8 };
 
 /* ---------- Carrying things around ---------- */
 // Height of the ground at (x, z): the room's floor, or the grass around it.

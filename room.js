@@ -131,8 +131,9 @@ export async function mountRoom({ reduceMotion, menu }) {
   }
   const carryable = Object.values(movable);
   // [object, section id, hotspot anchor in the object's own coordinates]. The door's group sits at the room's
-  // origin, so its anchor is in room coordinates: just inside the wall, so the wall does not hide it.
-  const nav = [[apronObj, 'tentang', [0, 1.95, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
+  // origin, so its anchor is in room coordinates: just inside the wall, so the wall does not hide it. The menu
+  // board's spot opens the menu, not a card.
+  const nav = [[menuObj, 'menu', [.12, 2.2, -.6]], [apronObj, 'tentang', [0, 1.95, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
     [notes, 'sehari-hari', [0, .3, 0]], [lap, 'barapp', [0, 1.35, -.4]], [doorObj, 'kontak', [-4.9, 2.2, 3.95]]];
   for (const [obj, id, a] of nav) Object.assign(obj.userData, { spot: id, anchor: new THREE.Vector3(...a) });
   const { bench: benchObj, bike: bikeObj, potA, potB, potC, aBoard: board } = movable;
@@ -140,7 +141,7 @@ export async function mountRoom({ reduceMotion, menu }) {
     [apronObj, 'wiggle'], ...[benchObj, bikeObj, potA, potB, potC, board].map(obj => [obj, 'wiggle'])]);
   // The things that open and shut (opened in update). The door and the window sit in the walls: no hover lift, no squash.
   const opens = new Map([[lap, 'laptop'], [doorObj, 'door'], [win, 'window']]), rooted = [doorObj, win];
-  const clickable = [...nav.map(([obj]) => obj), menuObj, win, ...pokes.keys()];
+  const clickable = [...nav.map(([obj]) => obj), win, ...pokes.keys()];
   // The menu board's picture lights up while the menu is open (update); its glow is the menu itself.
   const menuPic = menuObj.children[1].material, menuX = menuObj.position.x;
   Object.assign(menuPic, { emissiveMap: menuTex, emissiveIntensity: 0 });
@@ -263,6 +264,7 @@ export async function mountRoom({ reduceMotion, menu }) {
   let hovered = null, built = false, drag = null, dragged = false, dirty = true;
   let userAz = 45, spin = 0; // userAz: the overview angle the visitor turned to; spin: coasting speed after a drag (deg/s)
   let cubeHover = false, openAt = null; // openAt: when the cube was clicked (seconds), null while closed
+  const play = () => root.classList.add('has-played'); // the first thing clicked or carried, or card opened: the hint goes
 
   function aim(e) {
     const r = holder.getBoundingClientRect();
@@ -336,6 +338,7 @@ export async function mountRoom({ reduceMotion, menu }) {
   function startCarry() {
     const { obj, id, cx, cy } = press;
     press = null;
+    play();
     clearTimeout(holdTimer);
     holder.setPointerCapture(id);
     holder.classList.add('is-carrying');
@@ -471,6 +474,7 @@ export async function mountRoom({ reduceMotion, menu }) {
     if (dragged) { dragged = false; return; }
     if (!built) { if (openAt !== null || pickCube(e)) open(); return; } // while it opens, any click skips ahead
     const obj = pick(e), t = performance.now() / 1000, menuWasOpen = menu.isOpen(), k = opens.get(obj);
+    if (obj) play();
     if (obj === menuObj) { menu.set(true); react('menu', t); return; }
     if (menuWasOpen) menu.set(false);
     if (obj === win || opened[k]) {
@@ -514,8 +518,10 @@ export async function mountRoom({ reduceMotion, menu }) {
   /* ---------- Cards: a card asked for (want) flies the camera to its thing, which reacts, then the card shows ---------- */
   // wantAt: when its reaction started (update), null until then; wantWait: how long the card waits for it.
   let want = null, wantAt = null, wantWait = 0, wantShown = false;
-  const cards = mountCards({ onChange(id) { want = id; wantAt = null; wantShown = false; if (carry) dropCarry(); dirty = true; } });
-  const reactor = new Map([...nav.map(([obj, id]) => [id, obj]), ['menu', menuObj]]);
+  const cards = mountCards({ onChange(id) { want = id; wantAt = null; wantShown = false; if (id) play(); if (carry) dropCarry(); dirty = true; } });
+  const reactor = new Map(nav.map(([obj, id]) => [id, obj]));
+  // The Menu spot is a button (the menu is no card): it opens the menu like a click on the board.
+  spots.get('menu')?.addEventListener('click', () => { play(); menu.set(true); react('menu', performance.now() / 1000); });
   // Brewing, the notebook's page, the laptop's screen and the menu board stepping out (update).
   let brewT0 = null, pageTurned = false, pageShown = 0, bootAt = null, menuOut = 0;
   // The thing behind card id (or the menu board, 'menu') starts its reaction at t: a squash (the apron wiggles),

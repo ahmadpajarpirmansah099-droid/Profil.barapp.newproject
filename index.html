@@ -70,14 +70,17 @@
       </div>
     </section>
 
-    <!-- Hotspots that room.js keeps on the objects: apron, espresso machine, notebook, laptop, door. -->
+    <!-- Hotspots that room.js keeps on the objects: menu board (opens the menu), apron, espresso machine, notebook,
+         laptop, door. The hint shows until the first click on a thing. -->
     <div class="room-spots">
+      <button class="spot" data-spot="menu" type="button"><i aria-hidden="true">≡</i><span>Menu</span></button>
       <a class="spot" data-spot="tentang" href="#tentang"><i aria-hidden="true">01</i><span>Tentang</span></a>
       <a class="spot" data-spot="perjalanan" href="#perjalanan"><i aria-hidden="true">02</i><span>Pengalaman</span></a>
       <a class="spot" data-spot="sehari-hari" href="#sehari-hari"><i aria-hidden="true">03</i><span>Sehari-hari</span></a>
       <a class="spot" data-spot="barapp" href="#barapp"><i aria-hidden="true">04</i><span>Barapp</span></a>
       <a class="spot" data-spot="kontak" href="#kontak"><i aria-hidden="true">05</i><span>Kontak</span></a>
       <button class="btn room-tidy" type="button" hidden>Rapikan <span aria-hidden="true">↺</span></button>
+      <p class="room-hint" aria-hidden="true"><span class="for-mouse">Klik barang-barangnya · drag buat muter · scroll buat zoom</span><span class="for-touch">Ketuk barang-barangnya · geser buat muter · cubit buat zoom</span></p>
     </div>
 
     <section class="about" id="tentang">

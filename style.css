@@ -134,6 +134,8 @@ html:not(.is-built) .spot, .spot.is-off { visibility: hidden; opacity: 0; }
 .spot span { padding: 5px 9px; border-radius: 7px; background: var(--ink); color: var(--paper); font: 700 .68rem/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; transition: background-color .2s ease, color .2s ease; }
 .spot:hover span, .spot:focus-visible span, .spot.is-hot span { background: var(--lime); color: var(--ink); }
 .room-tidy { position: absolute; right: var(--edge); bottom: var(--edge); border: 0; cursor: pointer; pointer-events: auto; }
+button.spot { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; } /* the menu board's spot opens the menu */
+.spot[data-spot="menu"] i { font-size: 1rem; }
 
 /* ---------- Sheets: each section after the intro slides over the one before, rounded on top ---------- */
 .room-intro ~ section { margin-top: calc(-1 * var(--sheet)); border-radius: var(--sheet) var(--sheet) 0 0; }
@@ -261,6 +263,11 @@ html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior:
 .has-3d .price::before { content: ""; flex: 1; border-bottom: 2px dotted currentColor; opacity: .45; }
 .menu-open .is-card { visibility: hidden; }
 .has-card .room-title, .menu-open .room-title { visibility: hidden; opacity: 0; }
+/* How to play, until the first click on a thing or the first card (room.js sets .has-played). Under the room's middle. */
+.room-hint { display: none; position: absolute; left: 67%; bottom: var(--edge); width: max-content; max-width: calc(100% - 2 * var(--edge)); margin: 0; padding: 9px 16px; border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 .78rem/1.35 var(--body); text-align: center; translate: -50% 0; }
+.is-built:not(.has-played) .room-hint { display: block; }
+.for-touch { display: none; }
+@media (hover: none) { .for-touch { display: inline; } .for-mouse { display: none; } }
 
 /* ---------- Mobile ---------- */
 @media (max-width: 760px) {
@@ -291,6 +298,7 @@ html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior:
   /* Numbers only on the room; the names stay for screen readers. */
   .has-3d .spot span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .room-tidy { bottom: 36svh; } /* just above the intro text */
+  .room-hint { left: 50%; top: calc(var(--header-h) + 8px); bottom: auto; }
 }
 
 /* ---------- Motion ---------- */

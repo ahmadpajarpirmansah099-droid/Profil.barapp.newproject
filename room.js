@@ -5,7 +5,8 @@
 // react when clicked, and the room can be dragged to turn it.
 import * as THREE from 'three';
 import { clamp, lerp, easeOut, easeBack, span, OPEN, OPEN_END, BUILT_AT, SKIP_AFTER, dropWindow, dropHeight,
-  GRASS_Y, MOVABLES, PATH, turnToward, groundY, settle, carryTo, pressMode, HOLD_MS, REACT, BREW, BREW_END, brewAt, obstaclesFor } from './room-logic.js?v=2';
+  GRASS_Y, MOVABLES, PATH, turnToward, groundY, settle, carryTo, pressMode, HOLD_MS, REACT, BREW, BREW_END, brewAt, obstaclesFor,
+  zoomBy, pinchZoom } from './room-logic.js?v=2';
 import { mountCards } from './room-cards.js';
 import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=1';
 import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
@@ -153,7 +154,7 @@ export async function mountRoom({ reduceMotion, menu }) {
   ].map(obj => [obj, 'drop']);
   items.push([tree(), 'grow'], ...[benchObj, bikeObj, gardenLamp(), potA, potB, potC, board, doorObj, canopy(), wallLamp()].map(obj => [obj, 'drop']));
   for (const [obj] of items) { obj.userData.base = obj.position.y; obj.userData.rot = obj.rotation.y; world.add(obj); }
-  window.__room = { lap, doorObj, win, machine, notes, sign, renderer, movable, get camera() { return camera; }, get state() { return { dragged, drag: !!drag, press: !!press, carry: !!carry, card: cards.current(), want, hovered: hovered?.userData.spot ?? !!hovered }; }, pick: e => pick(e)?.userData.spot ?? null }; // TEMP-DEBUG
+  window.__room = { lap, doorObj, win, machine, notes, sign, renderer, movable, get camera() { return camera; }, get zoom() { return zoom; }, get state() { return { dragged, drag: !!drag, press: !!press, carry: !!carry, card: cards.current(), want, hovered: hovered?.userData.spot ?? !!hovered }; }, pick: e => pick(e)?.userData.spot ?? null }; // TEMP-DEBUG
   trims.visible = false;
 
   // Steam from the cup under the group head, only once the room is built.
@@ -222,9 +223,12 @@ export async function mountRoom({ reduceMotion, menu }) {
     layout.closed = { ...layout.overview, x: 0, y: 2.8, z: 0, logT: Math.log(Tc) };
   }
   // A card's (or the menu's) close-up, or else the overview (or the closed cube) at the angle the visitor last turned it to.
+  // Only the overview zooms (wheel, pinch), so it comes back at the same zoom after a close-up.
+  let zoom = 1;
   function shotFor(id) {
     const s = SHOTS[id];
-    if (!s) return { ...(id === 'closed' ? layout.closed : layout.overview), az: userAz };
+    if (id === 'closed') return { ...layout.closed, az: userAz };
+    if (!s) return { ...layout.overview, logT: layout.overview.logT - Math.log(zoom), az: userAz };
     const T = Math.max(2 * s.r / layout.zoneH, 2 * s.r / (layout.zoneW * layout.aspect));
     return { x: s.target[0], y: s.target[1], z: s.target[2], logT: Math.log(T), az: s.az, el: s.el, ax: layout.ax, ay: layout.ay };
   }
@@ -289,9 +293,24 @@ export async function mountRoom({ reduceMotion, menu }) {
   // A press on something movable may become a carry (see pressMode); anywhere else, a drag turns the room.
   let press = null, carry = null, holdTimer = 0;
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), grabbed = new THREE.Vector3();
-  // A second finger is ignored while the first one presses, carries or turns the room.
+  // Touch fingers on the canvas, for the pinch. A second finger that lands while the first turns the room pinches
+  // it to zoom (overview only, no card or menu open); a third one, or a second while the first presses or carries,
+  // is ignored.
+  const touches = new Map();
+  let pinch = null;
+  const gap = () => { const [a, b] = pinch.ids.map(id => touches.get(id)); return Math.hypot(a.x - b.x, a.y - b.y); };
   const other = e => { const own = carry ?? press ?? drag; return !!own && e.pointerId !== own.id; };
   holder.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) return;
+    if (drag?.touch && e.pointerType === 'touch' && e.pointerId !== drag.id && !cards.current() && !menu.isOpen()) {
+      pinch = { ids: [drag.id, e.pointerId], z0: zoom };
+      pinch.d0 = gap();
+      endDrag();
+      dragged = true; // letting go is not a click
+      spin = 0;
+      return;
+    }
     if (!built || e.button !== 0 || other(e)) return;
     if (carry) dropCarry(); // its release went unseen: the mouse was let go outside the window
     dragged = false;
@@ -303,13 +322,13 @@ export async function mountRoom({ reduceMotion, menu }) {
       if (press.touch) holdTimer = setTimeout(() => press && decide(HOLD_MS), HOLD_MS); // a resting finger sends no pointermove
       return;
     }
-    drag = { x: e.clientX, id: e.pointerId, trail: [] };
+    drag = { x: e.clientX, id: e.pointerId, trail: [], touch: e.pointerType === 'touch' };
   });
   function decide(ms) {
     const mode = pressMode({ touch: press.touch, ms, dist: Math.hypot(press.cx - press.x, press.cy - press.y) });
     if (mode === 'carry') startCarry();
     if (mode === 'cancel') { // a finger that slid off before resting: it turns the room (or scrolls the page)
-      drag = { x: press.x, id: press.id, trail: [] };
+      drag = { x: press.x, id: press.id, trail: [], touch: true };
       press = null;
       clearTimeout(holdTimer);
     }
@@ -381,6 +400,11 @@ export async function mountRoom({ reduceMotion, menu }) {
     dirty = true;
   }
   holder.addEventListener('pointermove', (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) {
+      if (pinch.ids.includes(e.pointerId)) { zoom = pinchZoom(pinch.z0, pinch.d0, gap()); dirty = true; }
+      return;
+    }
     if (other(e)) return;
     if (carry) { if (e.buttons || e.pointerType === 'touch') moveCarry(e); else dropCarry(); return; } // no button: let go outside the window
     if (press && !press.touch && !e.buttons) press = null; // released outside the canvas
@@ -426,8 +450,18 @@ export async function mountRoom({ reduceMotion, menu }) {
     holder.classList.remove('is-dragging');
   };
   const endPress = () => { clearTimeout(holdTimer); press = null; if (carry) dropCarry(); };
-  holder.addEventListener('pointerup', (e) => { if (!other(e)) { endPress(); endDrag(e); } });
-  holder.addEventListener('pointercancel', (e) => { if (!other(e)) { endPress(); endDrag(); dragged = false; } }); // a vertical swipe became a scroll
+  const fingerUp = (e) => { touches.delete(e.pointerId); if (pinch?.ids.includes(e.pointerId)) pinch = null; }; // either finger ends a pinch
+  holder.addEventListener('pointerup', (e) => { fingerUp(e); if (!other(e)) { endPress(); endDrag(e); } });
+  holder.addEventListener('pointercancel', (e) => { fingerUp(e); if (!other(e)) { endPress(); endDrag(); dragged = false; } });
+  // The wheel zooms the overview; the first turn of it opens the cube. With a card or the menu open it does nothing
+  // (they scroll). Heard on the window: the hotspots sit over the canvas and would keep it from the canvas.
+  addEventListener('wheel', (e) => {
+    if (openAt === null) { open(); return; }
+    if (!built || cards.current() || menu.isOpen()) return;
+    e.preventDefault();
+    zoom = zoomBy(zoom, e.deltaY * (e.deltaMode === 1 ? 16 : 1)); // deltaMode 1: lines
+    dirty = true;
+  }, { passive: false });
   holder.addEventListener('touchmove', (e) => { if (carry) e.preventDefault(); }, { passive: false }); // carrying, not scrolling
   holder.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press picks things up instead
   holder.addEventListener('pointerleave', () => { look.x = look.y = 0; setHover(null); setCubeHover(false); });

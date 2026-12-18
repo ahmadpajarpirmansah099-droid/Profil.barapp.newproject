@@ -233,6 +233,7 @@ html:not(.is-built) .spot, .spot.is-off { visibility: hidden; opacity: 0; }
 /* ---------- Game (room.js running): one screen, the room; its objects open the sections as cards ---------- */
 html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .has-3d main { pointer-events: none; } /* empty space lets clicks and drags through to the room */
+.has-3d .room-canvas { touch-action: none; } /* a pinch zooms the room (room.js), not the page */
 .has-3d :is(.progress, .site-footer, .shift-scene), .has-3d .room-intro ~ section:not(.is-card) { display: none; }
 .only-3d, .price, .card-close { display: none; }
 .has-3d .only-3d { display: block; }

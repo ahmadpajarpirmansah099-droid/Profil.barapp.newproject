@@ -45,7 +45,7 @@
   if (document.querySelector('.room-intro')) {
     // No WebGL or the CDN is down: .no-3d turns the page back into a title screen and stacked sections.
     import('./room.js?v=4')
-      .then(m => m.mountRoom({ reduceMotion }))
+      .then(m => m.mountRoom({ reduceMotion, menu: { set: setMenu, isOpen: () => menu.classList.contains('is-open') } }))
       .catch(() => document.documentElement.classList.add('no-3d'));
   }
 

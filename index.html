@@ -38,17 +38,17 @@
 
   <nav class="menu contour" id="menu" aria-label="Menu utama">
     <ul>
-      <li style="--i:0"><a href="#tentang">Tentang</a></li>
-      <li style="--i:1"><a href="#perjalanan">Pengalaman</a></li>
-      <li style="--i:2"><a href="#sehari-hari">Sehari-hari</a></li>
-      <li style="--i:3"><a href="#barapp">Barapp</a></li>
-      <li style="--i:4"><a href="#kontak">Kontak</a></li>
+      <li style="--i:0"><a href="#tentang">Tentang<span class="price" aria-hidden="true">Rp 0</span></a></li>
+      <li style="--i:1"><a href="#perjalanan">Pengalaman<span class="price" aria-hidden="true">Rp 0</span></a></li>
+      <li style="--i:2"><a href="#sehari-hari">Sehari-hari<span class="price" aria-hidden="true">Rp 0</span></a></li>
+      <li style="--i:3"><a href="#barapp">Barapp<span class="price" aria-hidden="true">Rp 0</span></a></li>
+      <li style="--i:4"><a href="#kontak">Kontak<span class="price" aria-hidden="true">Rp 0</span></a></li>
     </ul>
     <p class="menu-foot"><a href="https://www.instagram.com/kvnsyst/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="mailto:ahmadpajarpirmansah099@gmail.com">Email</a></p>
   </nav>
 
-  <!-- The 3D room (room.js), fixed behind the page: a cube that opens into the room when it is clicked,
-       then the camera moves to the object of the section on screen. -->
+  <!-- The 3D room (room.js), the whole screen: a cube that opens into the room when it is clicked; the
+       objects in it open the sections below as cards (room-cards.js). -->
   <div class="room-stage" aria-hidden="true"><div class="room-canvas"></div></div>
 
   <main id="main">
@@ -70,7 +70,7 @@
       </div>
     </section>
 
-    <!-- Hotspots that room.js keeps on the objects: apron, espresso machine, notebook, laptop, BUKA sign. -->
+    <!-- Hotspots that room.js keeps on the objects: apron, espresso machine, notebook, laptop, door. -->
     <div class="room-spots">
       <a class="spot" data-spot="tentang" href="#tentang"><i aria-hidden="true">01</i><span>Tentang</span></a>
       <a class="spot" data-spot="perjalanan" href="#perjalanan"><i aria-hidden="true">02</i><span>Pengalaman</span></a>
@@ -269,6 +269,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m4 7 8 6 8-6"></path></svg>
             </a>
           </div>
+          <p class="footer-note only-3d">oh iya, ini juga di bikin pake ai 😁</p>
         </div>
         <figure class="contact-photo reveal"><img src="assets/coffee-portrait.webp" alt="Gua dan secangkir kopi di bar" loading="lazy"></figure>
       </div>

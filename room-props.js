@@ -233,6 +233,9 @@ export function apron(tagTex) {
     tie.rotation.z = x * .3;
     g.add(tie);
   }
+  // Origin on the hook, so a wiggle swings the apron from it like a pendulum.
+  for (const c of g.children) c.position.y -= 1.8;
+  g.position.y += 1.8;
   g.rotation.y = Math.PI / 2;
   return g;
 }
@@ -241,8 +244,7 @@ export function posters(texA, texB) {
     box(1.42, 1.82, .06, C.ink, 1.3, 3.3, -4.97, .02), picture(1.3, 1.7, texA, 1.3, 4.21, -4.93, 'z'),
     box(1.6, 1.26, .06, C.ink, 3.35, 3.95, -4.97, .02), picture(1.48, 1.14, texB, 3.35, 4.58, -4.93, 'z')), 'center');
 }
-// "BUKA" sign hanging in the window on two strings; unlit so it reads like a lit sign.
-// The hanging sign: BUKA on the front, TUTUP (backTex) on the back.
+// Sign hanging in the window on two strings, BUKA on the front and TUTUP (backTex) on the back; unlit so it reads lit.
 export function openSign(tex, backTex) {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(.78, .34), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   face.position.set(0, .21, .027);

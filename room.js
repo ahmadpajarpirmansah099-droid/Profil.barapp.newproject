@@ -11,7 +11,7 @@ import { mountCards } from './room-cards.js?v=1';
 import { C, DEG, mat, part, font, menuTexture, screenTexture, posterLime, posterInk, tagTexture, signTexture, notesTexture } from './room-kit.js?v=2';
 import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, shelves, menuBoard, windowFrame, clock, apron, posters, openSign,
   desk, laptop, deskThings, chair, stool, plant, rugAndTable, notebook, pendantLamps, sunShafts, dustMotes, sunDisc,
-  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp, LID, DOOR_ANGLE, SASH_OPEN } from './room-props.js?v=3';
+  island, stonePath, grassTufts, tree, bench, bike, gardenLamp, flowerPot, aBoard, door, canopy, wallLamp, LID, DOOR_ANGLE, SASH_OPEN } from './room-props.js?v=4';
 
 /* ---------- Camera shots ---------- */
 // What the camera looks at while a card (or the menu) is open. r: half the size of the area to frame
@@ -132,7 +132,7 @@ export async function mountRoom({ reduceMotion, menu }) {
   // [object, section id, hotspot anchor in the object's own coordinates]. The door's group sits at the room's
   // origin, so its anchor is in room coordinates: just inside the wall, so the wall does not hide it. The menu
   // board's spot opens the menu, not a card.
-  const nav = [[menuObj, 'menu', [.12, 2.2, -.6]], [apronObj, 'tentang', [0, 1.95, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
+  const nav = [[menuObj, 'menu', [.12, 2.2, -.6]], [apronObj, 'tentang', [0, .15, .1]], [machine, 'perjalanan', [.3, 1.75, 0]],
     [notes, 'sehari-hari', [0, .3, 0]], [lap, 'barapp', [0, 1.35, -.4]], [doorObj, 'kontak', [-4.9, 2.2, 3.95]]];
   for (const [obj, id, a] of nav) Object.assign(obj.userData, { spot: id, anchor: new THREE.Vector3(...a) });
   const { bench: benchObj, bike: bikeObj, potA, potB, potC, aBoard: board } = movable;
@@ -303,10 +303,12 @@ export async function mountRoom({ reduceMotion, menu }) {
   holder.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch) return;
-    if (drag?.touch && e.pointerType === 'touch' && e.pointerId !== drag.id && !cards.current() && !menu.isOpen()) {
-      pinch = { ids: [drag.id, e.pointerId], z0: zoom };
+    // The first finger turns the room, or rests on something movable that it has not picked up yet.
+    const first = drag?.touch ? drag : press?.touch ? press : null;
+    if (first && e.pointerType === 'touch' && e.pointerId !== first.id && !cards.current() && !menu.isOpen()) {
+      pinch = { ids: [first.id, e.pointerId], z0: zoom };
       pinch.d0 = gap();
-      endDrag();
+      if (first === press) { clearTimeout(holdTimer); press = null; } else endDrag();
       dragged = true; // letting go is not a click
       spin = 0;
       return;
@@ -598,7 +600,8 @@ export async function mountRoom({ reduceMotion, menu }) {
     // move, squash what they shove, and drop back to the ground when let go.
     const fin = span(ot, ...OPEN.finale);
     const thud = s => (!still && s >= 0 && s < 1 ? -.22 * Math.sin(s * 18) * Math.exp(-s * 7) : 0); // landing squash
-    const ease = (a, b) => (Math.abs(b - a) < 1e-3 ? b : a + (b - a) * (still ? 1 : .2));
+    // A fifth of the way each 60th of a second, whatever the frame rate (hidden tabs draw slower).
+    const rate = still ? 1 : 1 - Math.pow(.8, dt * 60), ease = (a, b) => (Math.abs(b - a) < 1e-3 ? b : a + (b - a) * rate);
     items.forEach(([obj, kind], i) => {
       const d = obj.userData, [s, e] = dropWindow(i, items.length), u = span(ot, s, e), down = ot - e;
       if (down >= 0 && !d.landed) {
@@ -623,7 +626,8 @@ export async function mountRoom({ reduceMotion, menu }) {
       const bump = thud(kind === 'drop' ? down : -1) + thud(t - (d.landT ?? -9));
       const shoved = t - (d.shoved ?? -9), shove = !still && shoved < .6 ? .1 * Math.sin(shoved * 20) * Math.exp(-shoved * 8) : 0;
       const since = t - (d.hit ?? -9), poke = pokes.get(obj), live = !still && since < (poke === 'flip' ? 1.6 : 1.2);
-      const sq = bump + shove + (live && !poke ? .16 * Math.sin(since * 16) * Math.exp(-since * 5) : 0);
+      // The door (origin at the room's) and the apron (origin on its hook) would squash away from their feet: they don't.
+      const sq = obj === doorObj || obj === apronObj ? 0 : bump + shove + (live && !poke ? .16 * Math.sin(since * 16) * Math.exp(-since * 5) : 0);
       obj.visible = ot >= s;
       obj.scale.set(grow * (1 - sq / 2), grow * (1 + sq), grow * (1 - sq / 2));
       obj.rotation.y = d.rot + (live && poke === 'spin' ? Math.PI * 2 * easeOut(Math.min(1, since / .9)) : 0)

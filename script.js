@@ -24,7 +24,9 @@
   const menu = document.getElementById('menu');
   const behindMenu = [document.getElementById('main'), document.querySelector('.site-footer')];
 
+  let opener = null; // what had focus when the menu opened (the header button, or the room's Menu spot)
   function setMenu(open) {
+    if (open && !menu.classList.contains('is-open')) opener = document.activeElement === document.body ? null : document.activeElement;
     menu.classList.toggle('is-open', open);
     document.body.classList.toggle('menu-open', open);
     toggle.setAttribute('aria-expanded', String(open));
@@ -37,14 +39,22 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && menu.classList.contains('is-open')) {
       setMenu(false);
-      toggle.focus();
+      // Back to what opened it. The room's Menu spot stays hidden for a moment while the camera leaves the board,
+      // so keep trying for up to a second; nothing focusable (a click on the room) means the header button.
+      const t0 = performance.now(), back = () => {
+        if (!opener) { toggle.focus(); return; }
+        opener.focus();
+        if (document.activeElement === opener) return;
+        if (performance.now() - t0 < 1000) requestAnimationFrame(back); else toggle.focus();
+      };
+      back();
     }
   });
 
   /* ---------- 3D room intro: room.js shows a closed cube and opens the room when it is clicked ---------- */
   if (document.querySelector('.room-intro')) {
     // No WebGL or the CDN is down: .no-3d turns the page back into a title screen and stacked sections.
-    import('./room.js?v=5')
+    import('./room.js?v=6')
       .then(m => m.mountRoom({ reduceMotion, menu: { set: setMenu, isOpen: () => menu.classList.contains('is-open') } }))
       .catch(() => document.documentElement.classList.add('no-3d'));
   }

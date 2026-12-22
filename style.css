@@ -77,7 +77,10 @@ figcaption { margin-top: 10px; font: 600 .66rem/1.4 var(--body); letter-spacing:
 .brand { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 12px; background: rgba(242, 242, 234, .85); backdrop-filter: blur(8px); font: 700 .8rem var(--display); letter-spacing: .05em; text-transform: uppercase; }
 .brand img { width: 30px; transform: rotate(-6deg); }
 .brand .serif { font-size: 1.2em; }
-.menu-toggle { justify-self: end; display: grid; place-content: center; gap: 6px; width: 48px; height: 48px; padding: 0; border: 1px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.header-tools { justify-self: end; display: flex; gap: 8px; }
+.menu-toggle, .has-3d button.sound-toggle { justify-self: end; display: grid; place-content: center; gap: 6px; width: 48px; height: 48px; padding: 0; border: 1px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.sound-toggle svg { width: 22px; height: 22px; }
+.sound-toggle[aria-pressed="true"] .is-mute, .sound-toggle[aria-pressed="false"] .is-on { display: none; }
 .menu-toggle i { display: block; width: 20px; height: 2px; background: currentColor; transition: transform .3s ease, width .3s ease; }
 .menu-toggle i:last-child { width: 12px; justify-self: end; }
 .menu-open .menu-toggle { background: var(--lime); border-color: var(--lime); }
@@ -261,13 +264,69 @@ html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior:
 .has-3d .menu li a { display: flex; align-items: baseline; gap: 12px; padding-block: .2em; font-size: clamp(1.5rem, 2.4vw, 2.1rem); }
 .has-3d .price { display: flex; flex: 1; align-items: baseline; gap: 12px; font: 600 .8rem var(--body); letter-spacing: .08em; text-transform: none; color: var(--lime); }
 .has-3d .price::before { content: ""; flex: 1; border-bottom: 2px dotted currentColor; opacity: .45; }
-.menu-open .is-card { visibility: hidden; }
-.has-card .room-title, .menu-open .room-title { visibility: hidden; opacity: 0; }
+.menu-open :is(.is-card, .bar-panel) { visibility: hidden; }
+/* The title steps aside for a close-up, from the moment the camera leaves until it is back (room.js sets .is-close). */
+.is-close .room-title, .menu-open .room-title { visibility: hidden; opacity: 0; }
 /* How to play, until the first click on a thing or the first card (room.js sets .has-played). Under the room's middle. */
-.room-hint { display: none; position: absolute; left: 67%; bottom: var(--edge); width: max-content; max-width: calc(100% - 2 * var(--edge)); margin: 0; padding: 9px 16px; border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 .78rem/1.35 var(--body); text-align: center; translate: -50% 0; }
+.room-hint, .bar-toast { position: absolute; left: 67%; bottom: var(--edge); width: max-content; max-width: calc(100% - 2 * var(--edge)); margin: 0; padding: 9px 18px; border-radius: 22px; background: var(--ink); color: var(--paper); font: 600 .78rem/1.45 var(--body); text-align: center; translate: -50% 0; }
+.room-hint { display: none; }
+.room-hint b { display: block; color: var(--lime); }
 .is-built:not(.has-played) .room-hint { display: block; }
 .for-touch { display: none; }
 @media (hover: none) { .for-touch { display: inline; } .for-mouse { display: none; } }
+
+/* ---------- The game "Buka Bar" (bar-game.js) ---------- */
+/* The ticket: an order slip with a torn edge, above the title. */
+.bar-ticket { position: absolute; left: 0; bottom: calc(100% + 16px); width: 250px; padding: 10px 14px 18px; pointer-events: auto; filter: drop-shadow(0 10px 14px rgb(29 33 24 / .16)); }
+.bar-ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #fff; --teeth: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 12px 100%; -webkit-mask: var(--teeth); mask: var(--teeth); }
+.bar-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; padding-bottom: 6px; border-bottom: 1px dashed #a5a896; font: 700 .8rem/1.4 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.bar-count { padding: 0 7px; border-radius: 99px; background: var(--ink); color: var(--lime); }
+.bar-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.bar-ticket li button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: clamp(24px, 3.7vh, 32px); padding: 0; border: 0; background: none; color: var(--ink); font: 600 .84rem/1.2 var(--body); text-align: left; cursor: pointer; }
+.bar-ticket li button::before { content: ""; display: grid; place-items: center; flex: none; width: 17px; height: 17px; border: 1.5px solid var(--ink); border-radius: 5px; font: 700 .68rem/1 var(--display); }
+.bar-ticket li button:hover { text-decoration: underline; }
+.bar-ticket li button:focus-visible { outline-offset: 0; border-radius: 6px; } /* the rows are close together */
+.bar-ticket .is-next button::before { content: "!"; background: var(--ink); color: var(--lime); }
+.bar-ticket .is-locked button { color: var(--muted); }
+.bar-ticket .is-locked button::before { border-style: dashed; border-color: currentColor; }
+.bar-ticket .is-done button { color: var(--muted); text-decoration: line-through; cursor: default; }
+.bar-ticket .is-done button::before { content: "✓"; background: var(--lime); color: var(--ink); }
+.bar-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding-top: 8px; border-top: 1px dashed #a5a896; font: 600 .78rem/1.3 var(--body); }
+.bar-foot[hidden] { display: none; }
+.bar-again { padding: 7px 12px; border: 0; border-radius: 8px; background: var(--lime); color: var(--ink); font: 700 .74rem var(--display); letter-spacing: .05em; text-transform: uppercase; cursor: pointer; }
+/* The "!": on the numbered spot of the next job, or a spot of its own on that job's thing. */
+.spot.is-next { z-index: 1; }
+.spot.is-next i { background: var(--ink); color: var(--lime); }
+.spot[data-spot="misi"] i { font-size: 1rem; }
+.spot.is-next:not([data-spot="misi"]) i::before { content: "!"; position: absolute; top: -10px; right: -9px; display: grid; place-items: center; width: 17px; height: 17px; border: 2px solid var(--ink); border-radius: 50%; background: var(--lime); color: var(--ink); font: 700 .66rem/1 var(--display); }
+/* The panel sits where a card would, as high as it needs to be. */
+.bar-panel { --side: clamp(22px, 2.6vw, 36px); position: fixed; z-index: 2; right: var(--edge); top: calc(50% + var(--header-h) / 2); width: min(420px, 36vw); max-height: calc(100svh - var(--header-h) - 8px - var(--edge)); padding: 0 var(--side) clamp(26px, 3vw, 38px); overflow-y: auto; border-radius: 28px; background: #fff; pointer-events: auto; translate: 0 -50%; box-shadow: 0 0 0 1px rgb(29 33 24 / .08), 0 30px 60px -32px rgb(29 33 24 / .55); }
+.bar-panel[hidden] { display: none; }
+.bar-panel:focus { outline: none; }
+.has-3d .bar-panel .card-close { margin-right: calc(12px - var(--side)); background: #fff; }
+.bar-panel h2 { margin-block: 10px 12px; font-size: clamp(1.9rem, 2.9vw, 2.7rem); line-height: 1; text-transform: none; text-wrap: balance; }
+.bar-panel p { max-width: 40ch; text-wrap: pretty; }
+.bar-panel .btn { margin-top: 20px; border: 0; cursor: pointer; }
+.bar-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+.bar-choices button { min-height: 60px; border: 2px solid var(--ink); border-radius: 14px; background: none; color: var(--ink); font: 700 1.5rem var(--display); cursor: pointer; transition: background-color .2s ease, transform .2s ease; }
+.bar-choices button:hover:enabled { background: var(--lime); transform: translateY(-3px); }
+.bar-choices button:disabled { opacity: .35; cursor: default; }
+.bar-choices button.is-right { background: var(--lime); opacity: 1; }
+/* Held to pour; the canvas does the same (room.js). */
+.bar-pour { width: 100%; min-height: 76px; margin-top: 18px; border: 2px solid var(--ink); border-radius: 18px; background: var(--lime); color: var(--ink); box-shadow: 0 5px 0 var(--ink); font: 700 1.05rem var(--display); letter-spacing: .03em; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.bar-pour.is-held { box-shadow: none; transform: translateY(5px); }
+.is-pouring .room-canvas { cursor: pointer; }
+.bar-points { padding: 0 .25em; border-radius: .2em; background: var(--lime); }
+.bar-score { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 18px; }
+.bar-score div { padding: 10px 14px; border-radius: 14px; background: var(--paper); }
+.bar-score dt { font: 600 .68rem/1.4 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.bar-score dd { font: 700 1.35rem/1.2 var(--display); }
+.bar-links, .bar-links > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px clamp(10px, 1.2vw, 16px); }
+.bar-links a { margin-top: 20px; padding-block: 8px; font: 700 .85rem var(--display); text-decoration: underline; text-underline-offset: 4px; }
+/* A short line on what just happened, over the room (the close-up's thing is left of the panel). */
+.bar-toast { position: fixed; z-index: 3; pointer-events: none; }
+.bar-toast:empty { padding: 0; } /* gone from sight, but still there for screen readers to hear the next line */
+.is-close .bar-toast { left: 30%; }
 
 /* ---------- Mobile ---------- */
 @media (max-width: 760px) {
@@ -275,7 +334,7 @@ html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior:
   .pill { padding: 10px 12px; font-size: .7rem; }
   .brand { padding-right: 10px; font-size: .72rem; }
   .brand img { width: 24px; }
-  .menu-toggle { width: 44px; height: 44px; }
+  .menu-toggle, .has-3d button.sound-toggle { width: 44px; height: 44px; }
   .about-grid, .daily-split, .barapp-grid, .contact-grid, .section-head, .cards { grid-template-columns: minmax(0, 1fr); }
   .about-portrait { max-width: 340px; }
   .cards { gap: 16px; }
@@ -295,11 +354,44 @@ html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior:
   /* Room on top; the card (or the menu) is a sheet over the bottom part. */
   .has-3d .is-card, .has-3d .menu { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 62svh; border-radius: 22px; }
   .has-3d .menu { height: auto; max-height: 62svh; }
-  /* Numbers only on the room; the names stay for screen readers. */
-  .has-3d .spot span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .room-tidy { bottom: 36svh; } /* just above the intro text */
-  .room-hint { left: 50%; top: calc(var(--header-h) + 8px); bottom: auto; }
+  .room-tidy { bottom: max(38svh, 252px); } /* just above the intro text */
+  .room-hint, .bar-toast, .is-close .bar-toast { left: 50%; top: calc(var(--header-h) + 8px); bottom: auto; }
+  .bar-panel { --side: 18px; top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 62svh; border-radius: 22px; translate: none; }
 }
+/* Numbers only on a small room; the names stay for screen readers. */
+@media (max-aspect-ratio: 6/5), (max-height: 480px) {
+  .has-3d .spot span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Wide screens: the lead on one line, which leaves more room above the title for the ticket. */
+@media (min-aspect-ratio: 6/5) { .room-lead { width: max-content; max-width: 40vw; } }
+/* Not that high: the ticket has either the jobs or, all done, the record and "Main lagi". */
+@media (max-aspect-ratio: 6/5), (max-height: 760px) {
+  .bar-ticket:not(.is-done) .bar-foot, .bar-ticket.is-done ol { display: none; }
+}
+/* No room for the whole ticket: one line under the name, with only the next job on it. */
+@media (max-aspect-ratio: 6/5), (max-height: 600px) {
+  .has-3d .bar-ticket { position: relative; bottom: auto; display: flex; align-items: center; gap: 12px; width: max-content; min-width: min(100%, 420px); max-width: calc(100vw - 2 * var(--edge)); margin-bottom: 14px; padding: 5px 6px 11px 12px; }
+  .bar-head { margin: 0; padding: 0; border: 0; }
+  .bar-ticket ol { flex: 1; }
+  .bar-ticket li:not(.is-next), .bar-ticket.is-done b { display: none; }
+  .bar-ticket :is(li button, .bar-again) { min-height: 44px; padding-inline: 12px; border-radius: 8px; background: var(--lime); }
+  .bar-foot { flex: 1; margin: 0; padding: 0; border: 0; }
+}
+@media (min-aspect-ratio: 6/5) and (max-height: 600px), (max-width: 340px) { .bar-ticket b { display: none; } }
+@media (max-aspect-ratio: 6/5) and (max-height: 760px), (max-height: 600px) { .has-3d .room-lead { display: none; } }
+/* What the now-card says is in the Pengalaman card too. */
+@media (max-aspect-ratio: 6/5) and (max-height: 600px), (max-height: 360px) { .has-3d .now-card, .room-hint span { display: none; } }
+@media (max-aspect-ratio: 6/5) and (max-height: 600px) { .room-tidy { bottom: max(38svh, 192px); } } /* the text below it is shorter without that */
+@media (min-aspect-ratio: 6/5) and (max-height: 360px) { .room-hint { left: auto; right: var(--edge); translate: none; } }
+/* Short screens: a smaller panel, its text beside the ×, so what it asks for shows without scrolling. */
+@media (max-height: 480px), (max-aspect-ratio: 6/5) and (max-height: 660px) {
+  .bar-panel { padding-bottom: 16px; }
+  .has-3d .bar-panel .card-close { margin-bottom: -40px; }
+  .bar-panel h2 { margin-block: 6px 8px; padding-right: 40px; font-size: 1.6rem; }
+  .bar-panel :is(.btn, .bar-choices, .bar-pour, .bar-score, .bar-links a) { margin-top: 12px; }
+  .bar-choices button, .bar-pour { min-height: 56px; }
+}
+@media (min-aspect-ratio: 6/5) and (max-height: 480px) { .bar-panel { width: 44vw; } }
 
 /* ---------- Motion ---------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -312,7 +404,13 @@ html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior:
   .card.reveal:nth-child(3) { transition-delay: .24s; }
   /* A section card shows whole, sliding in from the side (or up from the bottom on narrow screens). */
   .has-3d .reveal, .has-3d .card.reveal:not(.is-visible) { opacity: 1; transform: none; }
-  .has-3d .is-card { animation: card-in .5s cubic-bezier(.2,.7,.2,1); }
+  .has-3d :is(.is-card, .bar-panel) { animation: card-in .5s cubic-bezier(.2,.7,.2,1); }
+  .bar-toast:not(:empty) { animation: toast-in .35s cubic-bezier(.2,.7,.2,1); }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+  .bar-choices .is-wrong { animation: shake .4s ease; }
+  @keyframes shake { 25%, 75% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+  .spot.is-next i { animation: spot-hop 1.3s ease-in-out infinite; }
+  @keyframes spot-hop { 0%, 55%, 100% { translate: 0 0; } 25% { translate: 0 -7px; } }
   @keyframes card-in { from { opacity: 0; transform: translateX(40px); } }
   @keyframes card-up { from { opacity: 0; transform: translateY(48px); } }
   /* The hello steps aside as soon as the cube is clicked. */
@@ -358,7 +456,7 @@ html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior:
   @keyframes m-drip { 0% { transform: none; opacity: 0; } 20%, 75% { opacity: 1; } 75% { transform: translateY(22px); } 76%, 100% { transform: translateY(22px); opacity: 0; } }
 }
 @media (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 6/5) {
-  .has-3d .is-card { animation-name: card-up; }
+  .has-3d :is(.is-card, .bar-panel) { animation-name: card-up; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

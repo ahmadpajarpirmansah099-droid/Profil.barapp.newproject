@@ -83,19 +83,67 @@ export function grinder() {
 export function cupsAndBags() {
   const g = part(-4.35, 2.14, .35);
   for (let s = 0; s < 2; s++) for (let i = 0; i < 3; i++) g.add(cyl(.19, .15, .2, C.white, -.1 + s * .2, i * .19, -.6 + s * .42));
-  g.add(cyl(.15, .19, .42, C.steel, .45, 0, .25));
   const bagB = box(.5, .62, .36, C.ink, .05, 0, 1.18, .06);
   bagB.rotation.y = .25;
   g.add(box(.55, .75, .38, C.khaki, 0, 0, .78, .06), bagB, box(.02, .26, .26, C.lime, .28, .3, .78, .01));
   return g;
 }
+// The steel jug beside the cups. In the rush (bar-game.js) it comes over to a glass and pours: userData.jug moves inside
+// this group, which stays put. SPOUT is where it pours from, up from the middle of its foot.
+export const SPOUT = new THREE.Vector3(0, .44, .2);
+export function pitcher() {
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(.12, .025, 8, 20), mat(C.steel));
+  handle.rotation.y = Math.PI / 2;
+  handle.position.set(0, .22, -.2);
+  const lip = cyl(.07, .02, .1, C.steel, 0, .34, .14, 12);
+  const jug = part(0, 0, 0, cyl(.15, .19, .42, C.steel), handle, lip), g = part(-3.9, 2.14, .6, jug);
+  g.userData.jug = jug;
+  return g;
+}
+// Three clear glasses in a row at the front of the counter, first to last from the left, for soda, kopitiam and coffee.
+// userData.glasses holds each one's drink (scale.y: how full) and the puddle it leaves when it spills; userData.stream is
+// the pour. A lime line (line: a share of the glass) shows how far to fill.
+export const GLASS = { foot: .04, deep: .58 }; // the foot under the drink, and how deep the glass is
+export function glassRow(line) {
+  const clear = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .3, roughness: .05, side: THREE.DoubleSide, depthWrite: false });
+  const g = part(-3.45, 2.14, -.25), { foot, deep } = GLASS;
+  const hoop = (r, tube, color, y, z) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 40), color);
+    m.rotation.x = Math.PI / 2;
+    m.position.set(0, y, z);
+    return m;
+  };
+  g.userData.glasses = [[.5, C.lime], [0, C.khaki], [-.5, C.ink2]].map(([z, color]) => {
+    const side = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, foot + deep, 32, 1, true), clear);
+    side.position.set(0, (foot + deep) / 2, z);
+    const drink = cyl(.17, .17, deep, color, 0, 0, 0, 32);
+    drink.geometry.translate(0, deep / 2, 0); // stands on its own foot, so scale.y fills the glass from the bottom
+    drink.position.set(0, foot, z);
+    drink.scale.y = .001;
+    const puddle = cyl(.36, .36, .008, color, .04, 0, z, 32);
+    puddle.scale.set(.001, 1, .001);
+    g.add(cyl(.19, .19, foot, clear, 0, 0, z, 32), drink, puddle, side, hoop(.19, .008, mat(C.steel), foot + deep, z),
+      hoop(.197, .02, mat(C.ink), foot + deep * line, z), hoop(.205, .013, new THREE.MeshBasicMaterial({ color: C.lime, toneMapped: false }), foot + deep * line, z));
+    return { drink, puddle, z };
+  });
+  // What the jug pours: one unit long, hanging from its top end, so scale.y is how far it falls.
+  const fall = new THREE.CylinderGeometry(.022, .03, 1, 10);
+  fall.translate(0, -.5, 0);
+  g.add(g.userData.stream = new THREE.Mesh(fall, mat(C.lime)));
+  g.userData.stream.visible = false;
+  return g;
+}
+// Jars stand in eight places, the five on top and three below that no lamp hangs in front of. The game shows some of
+// them to be counted (userData.jars; JAR_SLOTS in bar-logic.js), among cups that are not jars.
 export function shelves() {
   const g = part(0, 0, 0);
   for (const y of [3.9, 5.0]) g.add(box(.62, .1, 4.2, C.ink, -4.7, y, -2.6, .03));
-  const jars = [[C.lime, -4.2], [C.white, -3.5], [C.khaki, -2.8], [C.lime, -1.6]];
-  jars.forEach(([color, z]) => g.add(cyl(.2, .2, .5, color, -4.68, 5.1, z), cyl(.21, .21, .07, C.ink, -4.68, 5.6, z)));
-  for (let i = 0; i < 5; i++) g.add(cyl(.15, .12, .2, C.white, -4.66, 4.0, -4.2 + i * .45));
-  g.add(cyl(.18, .14, .28, C.white, -4.66, 4.0, -1.4), part(-4.66, 4.28, -1.4,
+  g.userData.jars = [[5.1, -4.35, C.lime], [5.1, -3.55, C.white], [5.1, -2.75, C.khaki], [5.1, -1.85, C.lime], [5.1, -.95, C.white],
+    [4.0, -4.4, C.khaki], [4.0, -3.75, C.lime], [4.0, -2.05, C.white]]
+    .map(([y, z, color]) => part(-4.68, y, z, cyl(.2, .2, .5, color), cyl(.21, .21, .07, C.ink, 0, .5, 0)));
+  g.add(...g.userData.jars);
+  for (const z of [-3.25, -2.85, -2.5, -1.6]) g.add(cyl(.15, .12, .2, C.white, -4.66, 4.0, z));
+  g.add(cyl(.18, .14, .28, C.white, -4.66, 4.0, -.95), part(-4.66, 4.28, -.95,
     new THREE.Mesh(new THREE.IcosahedronGeometry(.28, 0), mat(C.leaf, { flatShading: true }))));
   return pivot(g, 'center');
 }
@@ -301,6 +349,13 @@ export function chair() {
   g.rotation.y = .18;
   return g;
 }
+// A lime ring on the floor where a stool belongs (bar-game.js shows it until one stands there).
+export function stoolRing({ x, z }) {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(.64, .05, 8, 48), new THREE.MeshBasicMaterial({ color: C.lime, toneMapped: false }));
+  m.rotation.x = Math.PI / 2;
+  m.position.set(x, .03, z);
+  return m;
+}
 export function stool(z) {
   const g = part(-2.45, 0, z, cyl(.44, .44, .16, C.lime, 0, 1.42, 0), cyl(.4, .4, .06, C.ink, 0, 1.36, 0));
   for (const [x, zz] of [[.24, .24], [-.24, .24], [.24, -.24], [-.24, -.24]]) g.add(cyl(.035, .045, 1.36, C.ink, x, 0, zz, 8));
@@ -410,6 +465,32 @@ export function grassTufts() {
     flowers.setColorAt(i, i % 2 ? lime : white);
   }
   return [blades, flowers];
+}
+// Bits of paper that fall into the room when the bar opens (bar-game.js). userData.fall(s) puts them where they are
+// s seconds after they were let go; they land, lie there for a moment and are gone by PAPER_END.
+export const PAPER_END = 7;
+export function paperBits(n = 90) {
+  const rand = seeded(11), colors = [C.lime, C.white, C.ink, C.lime, C.khaki].map(c => new THREE.Color(c));
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.2, .12), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), n);
+  const bits = Array.from({ length: n }, (_, i) => {
+    m.setColorAt(i, colors[i % colors.length]);
+    return { x: lerp(SLAB.x0 + .6, SLAB.x1 - .4, rand()), y: 6.8 + rand() * 4, z: lerp(SLAB.z0 + .6, SLAB.z1 - .4, rand()), v: 1.9 + rand() * 1.3, spin: 2 + rand() * 4, turn: rand() * 6 };
+  });
+  m.frustumCulled = false; // the bits move, the bounding sphere would go stale
+  m.visible = false;
+  m.userData.fall = (s) => {
+    m.visible = s >= 0 && s < PAPER_END;
+    if (!m.visible) return;
+    dummy.scale.setScalar(Math.min(1, PAPER_END - s));
+    bits.forEach(({ x, y, z, v, spin, turn }, i) => {
+      const down = Math.min(s, (y - .04) / v), landed = down < s;
+      placeAt(m, i, x + Math.sin(down * 2 + turn) * .35, y - v * down, z + Math.cos(down * 1.7 + turn) * .35,
+        landed ? Math.PI / 2 : down * spin + turn, 0, turn);
+    });
+    dummy.scale.setScalar(1);
+    m.instanceMatrix.needsUpdate = true;
+  };
+  return m;
 }
 // Behind the back wall: the leaves show through the window and over the wall, but stay out of the sunlight's
 // way to the window (it comes from the back, slightly from the right).

@@ -15,7 +15,7 @@
   <title>Ahmad Pajar — Barista &amp; AI Enthusiast</title>
   <!-- Set before first paint so the 3D intro never flashes its no-JS layout. -->
   <script>document.documentElement.classList.add('js')</script>
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="style.css?v=25">
   <!-- three.js for the 3D room (room.js). three.module.min.js imports the unminified three.core.js
        (284 KB gzip); the last entry swaps in the minified core (104 KB). -->
   <script type="importmap">{ "imports": {
@@ -23,7 +23,7 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
     "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js"
   } }</script>
-  <script src="script.js?v=19" defer></script>
+  <script src="script.js?v=20" defer></script>
   <script data-goatcounter="https://ahmadpajar.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body id="top">
@@ -33,7 +33,11 @@
   <header class="site-header">
     <a class="pill" href="barapp/">Barapp <span aria-hidden="true">→</span></a>
     <a class="brand" href="#top"><img src="assets/mascot-rest-body.webp" alt=""><span><span class="serif">Ahmad</span> Pajar</span></a>
-    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu"><span class="sr-only">Buka menu</span><i></i><i></i></button>
+    <div class="header-tools">
+      <!-- Sound of the game in the room (bar-sound.js). -->
+      <button class="sound-toggle only-3d" type="button" aria-label="Suara" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="is-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/><path class="is-mute" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu"><span class="sr-only">Buka menu</span><i></i><i></i></button>
+    </div>
   </header>
 
   <nav class="menu contour" id="menu" aria-label="Menu utama">
@@ -64,6 +68,20 @@
         <div class="room-title">
           <p class="label">Barista &amp; AI Enthusiast</p>
           <h1 id="hero-title">Ahmad <em>Pajar</em></h1>
+          <!-- The game "Buka Bar" (bar-game.js): the jobs before the bar can run, each a button that goes to it.
+               It hangs above the title, or is one line under the name on small screens. -->
+          <div class="bar-ticket only-3d">
+            <p class="bar-head"><b>Buka bar</b> <span class="bar-count">0/6</span> <span class="bar-time">0:00</span></p>
+            <ol>
+              <li><button type="button" data-job="apron">Pakai apron</button></li>
+              <li><button type="button" data-job="stok">Cek stok</button></li>
+              <li><button type="button" data-job="bangku">Rapiin bangku</button></li>
+              <li><button type="button" data-job="laptop">Nyalain laptop</button></li>
+              <li><button type="button" data-job="papan">Balik papan ke BUKA</button></li>
+              <li><button type="button" data-job="ramai">Jam ramai</button></li>
+            </ol>
+            <p class="bar-foot" hidden><span class="bar-best"></span> <button class="bar-again" type="button">Main lagi</button></p>
+          </div>
           <p class="room-lead">Belajar dari tetesan kopi sampai angka dan <span class="brush">proses di baliknya.</span></p>
           <a class="now-card" href="#perjalanan"><span class="label">Sekarang</span><strong>Head Bar · Lazy Jennie</strong></a>
         </div>
@@ -71,7 +89,7 @@
     </section>
 
     <!-- Hotspots that room.js keeps on the objects: menu board (opens the menu), apron, espresso machine, notebook,
-         laptop, door. The hint shows until the first click on a thing. -->
+         laptop, door, and a "!" on the thing of the game's next job. The hint shows until the first click on a thing. -->
     <div class="room-spots">
       <button class="spot" data-spot="menu" type="button"><i aria-hidden="true">≡</i><span>Menu</span></button>
       <a class="spot" data-spot="tentang" href="#tentang"><i aria-hidden="true">01</i><span>Tentang</span></a>
@@ -79,9 +97,17 @@
       <a class="spot" data-spot="sehari-hari" href="#sehari-hari"><i aria-hidden="true">03</i><span>Sehari-hari</span></a>
       <a class="spot" data-spot="barapp" href="#barapp"><i aria-hidden="true">04</i><span>Barapp</span></a>
       <a class="spot" data-spot="kontak" href="#kontak"><i aria-hidden="true">05</i><span>Kontak</span></a>
+      <button class="spot is-next" data-spot="misi" type="button"><i aria-hidden="true">!</i><span></span></button>
       <button class="btn room-tidy" type="button" hidden>Rapikan <span aria-hidden="true">↺</span></button>
-      <p class="room-hint" aria-hidden="true"><span class="for-mouse">Klik barang-barangnya · drag buat muter · scroll buat zoom</span><span class="for-touch">Ketuk barang-barangnya · geser buat muter · cubit buat zoom</span></p>
+      <p class="room-hint" aria-hidden="true"><b>Bantuin gua buka bar, mulai dari tanda !</b> <span class="for-mouse">Drag buat muter · scroll buat zoom</span><span class="for-touch">Geser buat muter · cubit buat zoom</span></p>
     </div>
+
+    <!-- The game's panel beside a close-up (bar-game.js): counting the stock, the stools, the rush, the result. -->
+    <div class="bar-panel" role="dialog" aria-labelledby="bar-title" tabindex="-1" hidden>
+      <button class="card-close" type="button" aria-label="Tutup"><i></i><i></i></button>
+      <div class="bar-body"></div>
+    </div>
+    <p class="bar-toast" role="status"></p>
 
     <section class="about" id="tentang">
       <div class="wrap about-grid">

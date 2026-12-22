@@ -119,6 +119,9 @@ test('on the line scores 100, and the score falls evenly on both sides', () => {
   assert.ok(under.points > 40 && under.points < 80, `${under.points}`);
   assert.equal(under.verdict, 'kurang');
   assert.equal(over.verdict, 'lebih');
+  // A few pixels off still looks like it is on the line, so it counts as that.
+  for (const off of [-.03, .03]) assert.equal(judge({ level: LINE + off, spilled: false }).verdict, 'pas');
+  for (const off of [-.05, .05]) assert.notEqual(judge({ level: LINE + off, spilled: false }).verdict, 'pas');
   assert.equal(judge({ level: .2, spilled: false }).points, 0);
 });
 

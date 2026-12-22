@@ -43,7 +43,7 @@ export function pour(g, rate, holding, dt) {
 export function judge({ level, spilled }) {
   if (spilled) return { points: 0, verdict: 'luber' };
   const off = level - LINE, points = Math.round(100 * clamp01(1 - Math.max(0, Math.abs(off) - .01) / .25));
-  return { points, verdict: points >= 95 ? 'pas' : off < 0 ? 'kurang' : 'lebih' };
+  return { points, verdict: points >= 90 ? 'pas' : off < 0 ? 'kurang' : 'lebih' };
 }
 // The last glass should be as neat as the first: the average, less half of what the last one lost on it.
 export const neatness = pts => Math.max(0, Math.round(pts.reduce((a, b) => a + b, 0) / pts.length - Math.max(0, pts[0] - pts.at(-1)) / 2));

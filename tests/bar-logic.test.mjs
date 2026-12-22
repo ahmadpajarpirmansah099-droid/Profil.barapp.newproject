@@ -67,21 +67,23 @@ test('each order pours faster than the one before', () => {
 
 test('a little more falls in after letting go, then the glass is served', () => {
   for (const rate of RATES) {
-    const g = pourFor(.7, rate), extra = g.level - g.atRelease;
+    const g = pourFor(.7 / rate, rate), extra = g.level - g.atRelease;
     assert.ok(g.served);
     assert.ok(extra > .005 && extra < .08, `rate ${rate}: ${extra.toFixed(3)} more`);
   }
 });
 
-test('a tap too short to mean it does not serve the glass, and pouring can go on', () => {
-  const g = emptyGlass();
-  pour(g, RATES[0], true, .08);
-  for (let i = 0; i < 60; i++) pour(g, RATES[0], false, 1 / 60);
-  assert.ok(g.level > 0 && g.level < SERVE_MIN);
-  assert.equal(g.served, false);
-  const before = g.level;
-  pour(g, RATES[0], true, .3);
-  assert.ok(g.level > before);
+test('a glass let go of too early to score is not served yet, and pouring can go on', () => {
+  for (const rate of RATES) {
+    const g = emptyGlass();
+    pour(g, rate, true, .5); // a click instead of a hold
+    for (let i = 0; i < 60; i++) pour(g, rate, false, 1 / 60);
+    assert.ok(g.level > 0 && !g.served, `rate ${rate}: served at ${g.level.toFixed(2)}`);
+    while (g.level < LINE - .04) pour(g, rate, true, 1 / 60);
+    for (let i = 0; i < 60; i++) pour(g, rate, false, 1 / 60);
+    assert.ok(g.served && judge(g).points > 80, `rate ${rate}: ${g.level.toFixed(2)}`);
+  }
+  assert.equal(judge({ level: SERVE_MIN, spilled: false }).points, 0); // so nobody is kept from points
 });
 
 test('pouring comes out the same at 60 and at 15 frames a second', () => {
@@ -98,7 +100,8 @@ test('holding on past the rim spills, and serves the glass by itself', () => {
 });
 
 test('a served glass takes no more', () => {
-  const g = pourFor(.7, RATES[1]), { level } = g;
+  const g = pourFor(.7 / RATES[1], RATES[1]), { level } = g;
+  assert.ok(g.served);
   pour(g, RATES[1], true, .5);
   assert.equal(g.level, level);
 });

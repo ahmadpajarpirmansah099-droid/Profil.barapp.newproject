@@ -24,11 +24,11 @@ export function newStock(rand = Math.random) {
 /* ---------- The rush: three glasses, each filled to the line ---------- */
 export const LINE = .8;              // where the line sits, as a share of the glass
 export const RATES = [.38, .55, .8]; // how fast each order fills, in glasses per second
-export const SERVE_MIN = .12;        // a tap that leaves less than this in the glass does not serve it
+export const SERVE_MIN = .5;         // let go below this, where it would score nothing, and the glass is not served yet
 const TICK = 1 / 240, FLOW_IN = .15, FLOW_OUT = .12; // seconds for the stream to swell, and to run dry after letting go
 export const emptyGlass = () => ({ level: 0, flow: 0, spilled: false, served: false });
 // Pours for dt seconds, in small ticks so the frame rate does not matter. Letting go serves the glass once the stream
-// has run dry; at the rim it spills and is served as it is.
+// has run dry (unless it is hardly half full); at the rim it spills and is served as it is.
 export function pour(g, rate, holding, dt) {
   for (let left = dt; left > 1e-9 && !g.served; left -= TICK) {
     const s = Math.min(TICK, left), open = holding && !g.spilled;

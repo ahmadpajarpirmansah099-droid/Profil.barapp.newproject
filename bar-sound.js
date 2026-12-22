@@ -1,0 +1,77 @@
+// Short sound effects for the game (bar-game.js), made with Web Audio instead of files. The button in the header turns
+// them off.
+const KEY = 'buka-bar-suara', VOLUME = .5;
+
+export function mountSound(btn, store) {
+  let on = store.get(KEY) !== 'mati', ctx = null, out = null, water = null, flowing = 0;
+
+  // Ready to make a sound? Not while it is off, nor in a browser without Web Audio, nor before the first click or key
+  // press: browsers let nothing sound until then, and iOS only if the audio starts in that very moment.
+  function ready() {
+    if (!on || !window.AudioContext) return false;
+    if (!ctx) {
+      ctx = new AudioContext();
+      out = ctx.createGain();
+      out.gain.value = VOLUME;
+      out.connect(ctx.destination);
+    }
+    if (ctx.state === 'running') return true;
+    ctx.resume();
+    return false;
+  }
+  for (const type of ['click', 'keydown']) addEventListener(type, ready, true);
+  // One note, `at` seconds from now: up to vol at once, then dying away over len seconds as it glides from freq to `to`.
+  function note(freq, at, len, vol, type = 'sine', to = freq) {
+    const t = ctx.currentTime + at, osc = ctx.createOscillator(), env = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + len);
+    env.gain.setValueAtTime(.0001, t);
+    env.gain.exponentialRampToValueAtTime(vol, t + .01);
+    env.gain.exponentialRampToValueAtTime(.0001, t + len);
+    osc.connect(env).connect(out);
+    osc.start(t);
+    osc.stop(t + len);
+  }
+  const SOUNDS = {
+    thud() { note(130, 0, .16, .5, 'sine', 55); }, // something is put down
+    done() { note(659, 0, .16, .22, 'triangle'); note(988, .1, .3, .22, 'triangle'); }, // a job is done
+    no() { note(185, 0, .16, .3, 'triangle', 150); note(150, .13, .2, .3, 'triangle', 120); }, // wrong, or not yet
+    bell() { note(1760, 0, .9, .16); note(3520, 0, .5, .05); }, // an order comes in
+    clink() { note(2093, 0, .3, .12); note(2960, .03, .35, .08); }, // a glass is served
+    open() { [523, 659, 784, 1047].forEach((f, i) => note(f, i * .12, .6, .2, 'triangle')); }, // the bar opens, or a new record
+  };
+  // The pour, called every frame: noise through a narrow filter, as loud as the flow (0 to 1). It climbs in pitch as the
+  // glass fills, like a real one, so the line can be heard coming.
+  function pour(flow, level) {
+    if (!flow && !flowing) return;
+    flowing = flow;
+    if (!water && !ready()) return; // once it runs it follows the pour even when muted, or it would be stuck at the last flow
+    if (!water) {
+      const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      water = { band: ctx.createBiquadFilter(), gain: ctx.createGain() };
+      Object.assign(src, { buffer: noise, loop: true });
+      water.band.type = 'bandpass';
+      water.band.Q.value = 3;
+      water.gain.gain.value = 0;
+      src.connect(water.band).connect(water.gain).connect(out);
+      src.start();
+    }
+    water.gain.gain.setTargetAtTime(flow * .5, ctx.currentTime, .02);
+    water.band.frequency.setTargetAtTime(450 + 1500 * level, ctx.currentTime, .03);
+  }
+
+  const show = () => { btn.setAttribute('aria-pressed', String(on)); btn.title = on ? 'Matiin suara' : 'Nyalain suara'; };
+  btn.addEventListener('click', () => {
+    on = !on;
+    store.set(KEY, on ? 'nyala' : 'mati');
+    if (out) out.gain.value = on ? VOLUME : 0; // cuts off what is sounding now
+    show();
+    play('done');
+  });
+  show();
+  const play = name => { if (ready()) SOUNDS[name](); };
+  return { play, pour };
+}

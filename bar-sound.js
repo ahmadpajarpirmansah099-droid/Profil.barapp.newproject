@@ -1,6 +1,6 @@
 // Short sound effects for the game (bar-game.js), made with Web Audio instead of files. The button in the header turns
 // them off.
-const KEY = 'buka-bar-suara', VOLUME = .5;
+const KEY = 'buka-bar-suara', VOLUME = .7;
 
 export function mountSound(btn, store) {
   let on = store.get(KEY) !== 'mati', ctx = null, out = null, water = null, flowing = 0;
@@ -28,18 +28,19 @@ export function mountSound(btn, store) {
     osc.frequency.exponentialRampToValueAtTime(to, t + len);
     env.gain.setValueAtTime(.0001, t);
     env.gain.exponentialRampToValueAtTime(vol, t + .01);
-    env.gain.exponentialRampToValueAtTime(.0001, t + len);
+    env.gain.exponentialRampToValueAtTime(vol / 200, t + len);
     osc.connect(env).connect(out);
     osc.start(t);
     osc.stop(t + len);
   }
+  // The speakers of a phone or laptop play next to nothing below 250 Hz, so each effect has a note above that.
   const SOUNDS = {
-    thud() { note(130, 0, .16, .5, 'sine', 55); }, // something is put down
-    done() { note(659, 0, .16, .22, 'triangle'); note(988, .1, .3, .22, 'triangle'); }, // a job is done
-    no() { note(185, 0, .16, .3, 'triangle', 150); note(150, .13, .2, .3, 'triangle', 120); }, // wrong, or not yet
-    bell() { note(1760, 0, .9, .16); note(3520, 0, .5, .05); }, // an order comes in
-    clink() { note(2093, 0, .3, .12); note(2960, .03, .35, .08); }, // a glass is served
-    open() { [523, 659, 784, 1047].forEach((f, i) => note(f, i * .12, .6, .2, 'triangle')); }, // the bar opens, or a new record
+    thud() { note(130, 0, .2, .35, 'sine', 55); note(520, 0, .16, .6, 'triangle', 260); }, // something is put down
+    done() { note(659, 0, .3, .4, 'triangle'); note(988, .1, .5, .4, 'triangle'); }, // a job is done
+    no() { note(392, 0, .25, .5, 'triangle', 330); note(311, .13, .35, .5, 'triangle', 262); }, // wrong, or not yet
+    bell() { note(1760, 0, 1.2, .2); note(3520, 0, .6, .06); }, // an order comes in
+    clink() { note(2093, 0, .5, .26); note(2960, .03, .5, .16); }, // a glass is served
+    open() { [523, 659, 784, 1047].forEach((f, i) => note(f, i * .12, .8, .3, 'triangle')); }, // the bar opens, or a new record
   };
   // The pour, called every frame: noise through a narrow filter, as loud as the flow (0 to 1). It climbs in pitch as the
   // glass fills, like a real one, so the line can be heard coming.
@@ -59,7 +60,7 @@ export function mountSound(btn, store) {
       src.connect(water.band).connect(water.gain).connect(out);
       src.start();
     }
-    water.gain.gain.setTargetAtTime(flow * .5, ctx.currentTime, .02);
+    water.gain.gain.setTargetAtTime(flow * .8, ctx.currentTime, .02);
     water.band.frequency.setTargetAtTime(450 + 1500 * level, ctx.currentTime, .03);
   }
 

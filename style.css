@@ -377,9 +377,12 @@ html.has-3d, .has-3d body { height: 100%; overflow: hidden; overscroll-behavior:
   .bar-ticket :is(li button, .bar-again) { min-height: 44px; padding-inline: 12px; border-radius: 8px; background: var(--lime); }
   .bar-foot { flex: 1; margin: 0; padding: 0; border: 0; }
 }
-@media (min-aspect-ratio: 6/5) and (max-height: 600px) { .bar-ticket b { display: none; } }
+@media (min-aspect-ratio: 6/5) and (max-height: 600px), (max-width: 340px) { .bar-ticket b { display: none; } }
 @media (max-aspect-ratio: 6/5) and (max-height: 760px), (max-height: 600px) { .has-3d .room-lead { display: none; } }
-@media (max-aspect-ratio: 6/5) and (max-height: 600px) { .room-hint span { display: none; } }
+/* What the now-card says is in the Pengalaman card too. */
+@media (max-aspect-ratio: 6/5) and (max-height: 600px), (max-height: 360px) { .has-3d .now-card, .room-hint span { display: none; } }
+@media (max-aspect-ratio: 6/5) and (max-height: 600px) { .room-tidy { bottom: max(38svh, 192px); } } /* the text below it is shorter without that */
+@media (min-aspect-ratio: 6/5) and (max-height: 360px) { .room-hint { left: auto; right: var(--edge); translate: none; } }
 /* Short screens: a smaller panel, its text beside the ×, so what it asks for shows without scrolling. */
 @media (max-height: 480px), (max-aspect-ratio: 6/5) and (max-height: 660px) {
   .bar-panel { padding-bottom: 16px; }

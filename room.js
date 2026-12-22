@@ -17,7 +17,8 @@ import { H, WINDOW, walls, barCounter, espressoMachine, grinder, cupsAndBags, pi
 
 /* ---------- Camera shots ---------- */
 // What the camera looks at while a card, the menu or one of the game's jobs is open. r: half the size of the area to
-// frame (world units); az: camera azimuth from +x toward +z; el: elevation (degrees); full: nothing lies beside it.
+// frame (world units); az: camera azimuth from +x toward +z; el: elevation (degrees); full: nothing lies beside it;
+// tall: its place on a tall screen, when what lies below it is lower than a card.
 const SHOTS = {
   tentang: { target: [-4.8, 3.15, 2.6], r: 1.9, az: 16, el: 16 },
   perjalanan: { target: [-4.0, 2.85, -2.95], r: 1.9, az: 30, el: 22 },
@@ -28,9 +29,9 @@ const SHOTS = {
   stok: { target: [-4.7, 4.75, -2.65], r: 2.3, az: 18, el: 9 },
   bangku: { target: [-.9, .8, -.6], r: 3.4, az: 45, el: 40 },
   papan: { target: [-2.2, 3.9, -4.2], r: 2.2, az: 62, el: 10, full: true },
-  ramai: { target: [-3.5, 2.85, -.35], r: 1.0, az: 16, el: 12 },
+  ramai: { target: [-3.5, 2.85, -.45], r: .85, az: 16, el: 12, tall: { ay: .36, zoneH: .46 } }, // the glasses as big as fits: the line has to be hit
 };
-SHOTS.hasil = SHOTS.ramai; // the result, over the three glasses
+SHOTS.hasil = { ...SHOTS.ramai, tall: null }; // the result, over the three glasses
 const FULL = { ax: .5, ay: .5, zoneW: .9, zoneH: .8 };
 const ISO_DIR = new THREE.Vector3(1, .86, 1).normalize();
 // Where the sun sits on screen, right of and above the room's center, in world units (see applyCamera).
@@ -241,7 +242,7 @@ export async function mountRoom({ reduceMotion, menu }) {
     const s = SHOTS[id];
     if (id === 'closed') return { ...layout.closed, az: userAz };
     if (!s) return { ...layout.overview, logT: layout.overview.logT - Math.log(zoom), az: userAz };
-    const { ax, ay, zoneW, zoneH } = s.full ? FULL : layout, T = Math.max(2 * s.r / zoneH, 2 * s.r / (zoneW * layout.aspect));
+    const { ax, ay, zoneW, zoneH } = s.full ? FULL : { ...layout, ...(layout.wide ? null : s.tall) }, T = Math.max(2 * s.r / zoneH, 2 * s.r / (zoneW * layout.aspect));
     return { x: s.target[0], y: s.target[1], z: s.target[2], logT: Math.log(T), az: s.az, el: s.el, ax, ay };
   }
   const dir = new THREE.Vector3(), axis = new THREE.Vector3();
